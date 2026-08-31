@@ -1,5 +1,7 @@
+// ============================================================
 // RevivePay — Prisma Database Schema
-// Minimal Foundation Schema (Phase 1)
+// Production-Oriented Relational Model (PostgreSQL 16)
+// ============================================================
 
 generator client {
   provider = "prisma-client-js"
@@ -10,8 +12,416 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model HealthProbe {
-  id        String   @id @default(uuid())
-  probeAt   DateTime @default(now())
-  status    String   @default("HEALTHY")
+// ------------------------------------------------------------
+// Enums
+// ------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+  AUDITOR
+  VIEWER
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  AT_RISK
+  CHURNED
+  PAUSED
+}
+
+enum MandateStatus {
+  ACTIVE
+  EXPIRING
+  FAILED
+  EXHAUSTED
+  REVOKED
+}
+
+enum PaymentStatus {
+  SUCCESS
+  FAILED
+  PENDING
+}
+
+enum RecoveryStage {
+  DETECTED
+  DIAGNOSING
+  DECIDING
+  COMPLIANCE_CHECK
+  ACTION_SCHEDULED
+  ACTION_EXECUTING
+  VERIFYING
+  RECOVERED
+  ESCALATED
+}
+
+enum RecoveryCaseStatus {
+  AT_RISK
+  DIAGNOSING
+  RECOVERING
+  RECOVERED
+  ESCALATED
+  STOPPED
+}
+
+enum PolicyVerdict {
+  APPROVED
+  BLOCKED
+}
+
+enum ComplianceEnforcementMode {
+  AUTOMATIC
+  MANUAL
+}
+
+enum RecoveryAttemptStatus {
+  PENDING
+  EXECUTING
+  SUCCESS
+  FAILED
+}
+
+enum NotificationChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ------------------------------------------------------------
+// 1. Organization (Multi-Tenant Merchant Profile)
+// ------------------------------------------------------------
+model Organization {
+  id               String            @id @default(uuid())
+  name             String
+  slug             String            @unique
+  sandboxMode      Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  users            User[]
+  customers        Customer[]
+  subscriptions    Subscription[]
+  mandates         Mandate[]
+  payments         Payment[]
+  recoveryCases    RecoveryCase[]
+  complianceRules  ComplianceRule[]
+  aiDecisions      AIDecision[]
+  policyChecks     PolicyCheck[]
+  recoveryAttempts RecoveryAttempt[]
+  auditLogs        AuditLog[]
+  webhookEvents    WebhookEvent[]
+  notificationLogs NotificationLog[]
+
+  @@index([slug])
+}
+
+// ------------------------------------------------------------
+// 2. User (Team Member with RBAC)
+// ------------------------------------------------------------
+model User {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String       @unique
+  passwordHash   String
+  fullName       String
+  role           UserRole     @default(OPERATOR)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@index([email])
+}
+
+// ------------------------------------------------------------
+// 3. Customer (End-Customer Profile)
+// ------------------------------------------------------------
+model Customer {
+  id                  String         @id @default(uuid())
+  organizationId      String
+  organization        Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  externalCustomerId  String?
+  name                String
+  email               String
+  phone               String?
+  riskScore           Int            @default(0) // 0-100 Risk Score
+  paymentHistoryScore Int            @default(100) // 0-100 Payment Reliability
+  optedOut            Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  subscriptions       Subscription[]
+  mandates            Mandate[]
+
+  @@index([organizationId])
+  @@index([email])
+}
+
+// ------------------------------------------------------------
+// 4. Subscription (Recurring Billing Agreement)
+// ------------------------------------------------------------
+model Subscription {
+  id                 String             @id @default(uuid())
+  organizationId     String
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId         String
+  customer           Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  planName           String
+  amountInPaise      Int                // Monetary amount in integer paise (₹999 = 99900 paise)
+  currency           String             @default("INR")
+  billingCycle       String             // "MONTHLY", "ANNUAL", "QUARTERLY"
+  cycleCount         Int                @default(1)
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  payments           Payment[]
+
+  @@index([organizationId])
+  @@index([customerId])
+  @@index([status])
+}
+
+// ------------------------------------------------------------
+// 5. Mandate (eMandate / UPI Autopay / NACH Token)
+// ------------------------------------------------------------
+model Mandate {
+  id                String        @id @default(uuid())
+  organizationId    String
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  bankName          String
+  tokenRef          String
+  paymentMethod     String        // "UPI_AUTOPAY", "NACH_DEBIT", "CARD_RECURRING", "E_MANDATE"
+  maxAmountInPaise  Int           // Monetary limit in integer paise
+  status            MandateStatus @default(ACTIVE)
+  retryCount        Int           @default(0)
+  maxRetries        Int           @default(3)
+  nextEligibleRetry DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@index([customerId])
+  @@index([status])
+}
+
+// ------------------------------------------------------------
+// 6. Payment (Transaction Record)
+// ------------------------------------------------------------
+model Payment {
+  id               String        @id @default(uuid())
+  organizationId   String
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscriptionId   String
+  subscription     Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  amountInPaise    Int           // Monetary amount in integer paise
+  currency         String        @default("INR")
+  status           PaymentStatus @default(PENDING)
+  gatewayErrorCode String?
+  failureReason    String?
+  rawPayload       Json?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  recoveryCase     RecoveryCase?
+
+  @@index([organizationId])
+  @@index([subscriptionId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ------------------------------------------------------------
+// 7. RecoveryCase (Recovery State Machine Entity)
+// ------------------------------------------------------------
+model RecoveryCase {
+  id                     String             @id @default(uuid())
+  organizationId         String
+  organization           Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  paymentId              String             @unique
+  payment                Payment            @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  currentStage           RecoveryStage      @default(DETECTED)
+  status                 RecoveryCaseStatus @default(AT_RISK)
+  recoveredAmountInPaise Int                @default(0)
+  outcome                String?            // "RECOVERED", "ESCALATED", "CHURNED", "STOPPED"
+  diagnosedAt            DateTime?
+  decidedAt              DateTime?
+  complianceCheckedAt    DateTime?
+  actionScheduledAt      DateTime?
+  actionExecutedAt       DateTime?
+  verifiedAt             DateTime?
+  resolvedAt             DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  aiDecisions            AIDecision[]
+  policyChecks           PolicyCheck[]
+  recoveryAttempts       RecoveryAttempt[]
+  auditLogs              AuditLog[]
+  notificationLogs       NotificationLog[]
+
+  @@index([organizationId])
+  @@index([currentStage])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ------------------------------------------------------------
+// 8. AIDecision (Explainable Strategy Proposal)
+// ------------------------------------------------------------
+model AIDecision {
+  id                 String       @id @default(uuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  caseId             String
+  recoveryCase       RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  isFallback         Boolean      @default(false)
+  problemSummary     String
+  recommendedAction  String       // Strategy code e.g. "DELAYED_RETRY_PAYDAY_WINDOW"
+  confidenceScore    Float        // e.g. 0.87
+  rationaleFactors   String[]     // Array of structured factor strings
+  optimalRetryWindow String?      // e.g. "T+18h at 08:30 IST"
+  createdAt          DateTime     @default(now())
+
+  @@index([organizationId])
+  @@index([caseId])
+}
+
+// ------------------------------------------------------------
+// 9. PolicyCheck (Deterministic Compliance Evaluation)
+// ------------------------------------------------------------
+model PolicyCheck {
+  id             String        @id @default(uuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  caseId         String
+  recoveryCase   RecoveryCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  ruleCode       String        // "RULE_MAX_RETRIES", "RULE_MANDATE_VALIDITY", etc.
+  ruleName       String
+  verdict        PolicyVerdict // APPROVED | BLOCKED
+  reason         String
+  regulatoryCode String?       // e.g. "RBI/2021-22/e-Mandate-Sec4"
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId])
+  @@index([caseId])
+  @@index([verdict])
+}
+
+// ------------------------------------------------------------
+// 10. ComplianceRule (Policy & Boundary Definitions)
+// ------------------------------------------------------------
+model ComplianceRule {
+  id                  String                    @id @default(uuid())
+  organizationId      String
+  organization        Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code                String                    // "MAX_RETRIES_CAP", "MANDATE_ACTIVE_CHECK", etc.
+  name                String
+  description         String
+  thresholdValue      String                    // "3", "₹10,000", "24 hours"
+  enforcementMode     ComplianceEnforcementMode @default(AUTOMATIC)
+  isActive            Boolean                   @default(true)
+  actionsBlockedCount Int                       @default(0)
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+// ------------------------------------------------------------
+// 11. RecoveryAttempt (Idempotent Execution Record)
+// ------------------------------------------------------------
+model RecoveryAttempt {
+  id             String                @id @default(uuid())
+  organizationId String
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  caseId         String
+  recoveryCase   RecoveryCase          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  idempotencyKey String                @unique // UUID idempotency key: 0 duplicate debits guaranteed
+  attemptNumber  Int                   @default(1)
+  channel        String                // "UPI_AUTOPAY_SWITCH", "PAYDAY_SYNC_RETRY", etc.
+  status         RecoveryAttemptStatus @default(PENDING)
+  gatewayRefId   String?
+  dispatchedAt   DateTime              @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime              @default(now())
+
+  @@index([organizationId])
+  @@index([caseId])
+  @@index([status])
+}
+
+// ------------------------------------------------------------
+// 12. AuditLog (Tamper-Evident Hash Chain Ledger)
+// ------------------------------------------------------------
+model AuditLog {
+  id             String        @id @default(uuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  caseId         String?
+  recoveryCase   RecoveryCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  actor          String        // "AI_AGENT", "POLICY_GUARD", "SYSTEM_EXECUTOR", "ADMIN_USER"
+  action         String        // "CASE_DETECTED", "POLICY_APPROVED", "POLICY_BLOCKED", "RECOVERY_DISPATCHED"
+  rationale      String
+  metadata       Json?
+  previousHash   String        // SHA-256 hash of previous audit event in chain
+  signatureHash  String        // SHA-256(previousHash + orgId + caseId + action + actor + timestamp + metadata)
+  timestamp      DateTime      @default(now())
+
+  @@index([organizationId])
+  @@index([caseId])
+  @@index([timestamp])
+}
+
+// ------------------------------------------------------------
+// 13. WebhookEvent (Deduplicated Inbound Gateway Event)
+// ------------------------------------------------------------
+model WebhookEvent {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       String       // "RAZORPAY", "NPCI", "STRIPE", "SIMULATOR"
+  eventId        String       // Provider unique event ID
+  eventType      String       // "payment.failed", "payment.authorized", etc.
+  processed      Boolean      @default(false)
+  payload        Json
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([provider, eventId])
+  @@index([organizationId])
+  @@index([processed])
+}
+
+// ------------------------------------------------------------
+// 14. NotificationLog (Pre-Debit & Customer Notice Ledger)
+// ------------------------------------------------------------
+model NotificationLog {
+  id             String              @id @default(uuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  caseId         String?
+  recoveryCase   RecoveryCase?       @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  channel        NotificationChannel // SMS, WHATSAPP, EMAIL
+  status         NotificationStatus  @default(PENDING)
+  recipient      String
+  messageSnippet String
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  @@index([organizationId])
+  @@index([caseId])
+  @@index([status])
 }
