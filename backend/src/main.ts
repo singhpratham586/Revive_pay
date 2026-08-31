@@ -39,6 +39,19 @@ async function bootstrap() {
     )
     .setVersion('1.0.0')
     .addTag('System', 'Health & Infrastructure diagnostics')
+    .addTag('Authentication', 'JWT login, session refresh, and logout')
+    .addTag('Users & RBAC', 'Tenant-isolated user management & role access')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'JWT',
+        description: 'Enter your JWT access token',
+        in: 'header',
+      },
+      'JWT-auth',
+    )
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

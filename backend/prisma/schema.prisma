@@ -118,6 +118,7 @@ model Organization {
   auditLogs        AuditLog[]
   webhookEvents    WebhookEvent[]
   notificationLogs NotificationLog[]
+  refreshSessions  RefreshSession[]
 
   @@index([slug])
 }
@@ -126,15 +127,17 @@ model Organization {
 // 2. User (Team Member with RBAC)
 // ------------------------------------------------------------
 model User {
-  id             String       @id @default(uuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  email          String       @unique
-  passwordHash   String
-  fullName       String
-  role           UserRole     @default(OPERATOR)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id              String           @id @default(uuid())
+  organizationId  String
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email           String           @unique
+  passwordHash    String
+  fullName        String
+  role            UserRole         @default(OPERATOR)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  refreshSessions RefreshSession[]
 
   @@index([organizationId])
   @@index([email])
@@ -424,4 +427,27 @@ model NotificationLog {
   @@index([organizationId])
   @@index([caseId])
   @@index([status])
+}
+
+// ------------------------------------------------------------
+// 15. RefreshSession (Secure Refresh Token Rotation Ledger)
+// ------------------------------------------------------------
+model RefreshSession {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash      String       @unique // SHA-256 hash of refresh token (never stored plaintext)
+  expiresAt      DateTime
+  revokedAt      DateTime?    // Set when rotated, logged out, or family revoked on reuse detection
+  rotatedFromId  String?      // Family chain linkage for reuse detection
+  userAgent      String?
+  ipAddress      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([tokenHash])
 }
