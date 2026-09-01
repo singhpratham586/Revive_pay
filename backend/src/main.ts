@@ -41,6 +41,7 @@ async function bootstrap() {
     .addTag('System', 'Health & Infrastructure diagnostics')
     .addTag('Authentication', 'JWT login, session refresh, and logout')
     .addTag('Users & RBAC', 'Tenant-isolated user management & role access')
+    .addTag('Payments', 'Subscription payment processing, failure categorization, and sandbox simulation')
     .addBearerAuth(
       {
         type: 'http',
