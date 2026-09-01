@@ -12,6 +12,8 @@ import { AIDecisionModule } from './modules/ai-decision/ai-decision.module';
 import { QueuesModule } from './queues/queues.module';
 import { ExecutorModule } from './modules/executor/executor.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 
 @Module({
   imports: [
@@ -31,6 +33,8 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
     QueuesModule,
     ExecutorModule,
     WebhooksModule,
+    AuditModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule {}

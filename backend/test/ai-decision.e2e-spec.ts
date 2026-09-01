@@ -6,6 +6,10 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { RedisService } from '../src/common/redis/redis.service';
 import { UserRole, RecoveryStage } from '@prisma/client';
+import { GeminiProviderService } from '../src/modules/ai-decision/services/gemini-provider.service';
+import { RecommendedRecoveryAction, FailureCategory, RiskLevel } from '../src/modules/ai-decision/types/ai-decision.types';
+
+jest.setTimeout(30000);
 
 describe('AI Decision Engine & Fallback Matrix (e2e)', () => {
   let app: INestApplication;
@@ -134,6 +138,19 @@ describe('AI Decision Engine & Fallback Matrix (e2e)', () => {
       .useValue({
         ping: jest.fn().mockResolvedValue(true),
         onModuleDestroy: jest.fn().mockResolvedValue(undefined),
+      })
+      .overrideProvider(GeminiProviderService)
+      .useValue({
+        generateStructuredDecision: jest.fn().mockResolvedValue({
+          recommendedAction: RecommendedRecoveryAction.DELAYED_RETRY,
+          confidenceScore: 92,
+          problemSummary: 'Transient bank timeout during recurring billing cycle',
+          rationaleFactors: ['Transient gateway decline code', 'Customer history strong'],
+          optimalRetryWindow: 'T+4h Dynamic Network Backoff Window',
+          failureCategory: FailureCategory.TRANSIENT,
+          riskLevel: RiskLevel.LOW,
+          isFallback: false,
+        }),
       })
       .compile();
 

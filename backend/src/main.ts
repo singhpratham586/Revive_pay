@@ -48,6 +48,8 @@ async function bootstrap() {
     .addTag('Queues & Schedulers', 'Asynchronous recovery pipelines, delayed retry timers, and queue health telemetry')
     .addTag('Recovery Executor', 'Idempotent execution boundary, sandbox payment operations, and cryptographic token verification')
     .addTag('Webhooks Ingestion', 'HMAC-SHA256 signature verification, event deduplication, and inbound payment gateway triggers')
+    .addTag('Audit Trail & Compliance Ledger', 'Append-only tamper-evident SHA-256 cryptographic audit chain and verification')
+    .addTag('Analytics & Real-Time KPIs', 'Real-time financial analytics, multi-stage recovery funnel, and compliance metrics')
     .addBearerAuth(
       {
         type: 'http',
