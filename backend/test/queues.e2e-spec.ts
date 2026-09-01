@@ -1,0 +1,190 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import * as request from 'supertest';
+import * as bcrypt from 'bcrypt';
+import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/common/prisma/prisma.service';
+import { RedisService } from '../src/common/redis/redis.service';
+import { QueueFactory } from '../src/queues/queue.factory';
+import { UserRole } from '@prisma/client';
+
+describe('BullMQ Recovery Queues & Workers (e2e)', () => {
+  let app: INestApplication;
+
+  const mockOrgId = 'org_acme_01';
+
+  const mockOperatorUser = {
+    id: 'usr_operator_01',
+    organizationId: mockOrgId,
+    email: 'operator@acmesaas.in',
+    fullName: 'Aarav Sharma',
+    passwordHash: '',
+    role: UserRole.OPERATOR,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const mockAuditorUser = {
+    id: 'usr_auditor_01',
+    organizationId: mockOrgId,
+    email: 'auditor@acmesaas.in',
+    fullName: 'Auditor Test',
+    passwordHash: '',
+    role: UserRole.AUDITOR,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const sessionsStore: Map<string, any> = new Map();
+
+  beforeAll(async () => {
+    mockOperatorUser.passwordHash = await bcrypt.hash('OperatorPass123!', 10);
+    mockAuditorUser.passwordHash = await bcrypt.hash('AuditorPass123!', 10);
+
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({
+        ping: jest.fn().mockResolvedValue(true),
+        $connect: jest.fn().mockResolvedValue(undefined),
+        $disconnect: jest.fn().mockResolvedValue(undefined),
+        user: {
+          findUnique: jest.fn(async ({ where }) => {
+            if (where.email === 'operator@acmesaas.in') return mockOperatorUser;
+            if (where.email === 'auditor@acmesaas.in') return mockAuditorUser;
+            return null;
+          }),
+          findFirst: jest.fn(async ({ where }) => {
+            if (where.id === mockOperatorUser.id) return mockOperatorUser;
+            if (where.id === mockAuditorUser.id) return mockAuditorUser;
+            return null;
+          }),
+        },
+        refreshSession: {
+          create: jest.fn(async ({ data }) => {
+            const record = { id: `sess_${Date.now()}`, ...data, revokedAt: null, createdAt: new Date() };
+            sessionsStore.set(data.tokenHash, record);
+            return record;
+          }),
+        },
+        recoveryCase: {
+          findFirst: jest.fn(async () => ({ id: 'case_01', organizationId: mockOrgId })),
+        },
+      })
+      .overrideProvider(RedisService)
+      .useValue({
+        ping: jest.fn().mockResolvedValue(true),
+        onModuleDestroy: jest.fn().mockResolvedValue(undefined),
+      })
+      .overrideProvider(QueueFactory)
+      .useValue({
+        getOrCreateQueue: jest.fn((name) => ({
+          name,
+          add: jest.fn(async (jobName, data, opts) => ({
+            id: opts?.jobId || `job_${Date.now()}`,
+          })),
+          getJobCounts: jest.fn().mockResolvedValue({
+            waiting: 0,
+            active: 0,
+            delayed: 2,
+            failed: 0,
+            completed: 12,
+          }),
+          close: jest.fn().mockResolvedValue(undefined),
+        })),
+        createWorker: jest.fn().mockReturnValue({
+          on: jest.fn(),
+          close: jest.fn().mockResolvedValue(undefined),
+        }),
+        onModuleDestroy: jest.fn().mockResolvedValue(undefined),
+      })
+      .compile();
+
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  let operatorToken: string;
+  let auditorToken: string;
+
+  describe('1. Authentication Setup for Queues', () => {
+    it('should log in operator and auditor users', async () => {
+      const opRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ email: 'operator@acmesaas.in', password: 'OperatorPass123!' })
+        .expect(200);
+      operatorToken = opRes.body.accessToken;
+
+      const audRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ email: 'auditor@acmesaas.in', password: 'AuditorPass123!' })
+        .expect(200);
+      auditorToken = audRes.body.accessToken;
+    });
+  });
+
+  describe('2. GET /api/v1/queues/health', () => {
+    it('should return operational status across all 4 logical queues', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/queues/health')
+        .set('Authorization', `Bearer ${auditorToken}`)
+        .expect(200);
+
+      expect(res.body.status).toBe('healthy');
+      expect(Array.isArray(res.body.queues)).toBe(true);
+      expect(res.body.queues.length).toBe(4);
+    });
+  });
+
+  describe('3. POST /api/v1/queues/evaluate & batch', () => {
+    it('should return 401 for unauthenticated trigger', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/queues/evaluate')
+        .send({ caseId: 'case_01' })
+        .expect(401);
+    });
+
+    it('should return 403 Forbidden for AUDITOR role', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/queues/evaluate')
+        .set('Authorization', `Bearer ${auditorToken}`)
+        .send({ caseId: 'case_01' })
+        .expect(403);
+    });
+
+    it('OPERATOR role can enqueue case evaluation (returns 202 Accepted)', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/queues/evaluate')
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .send({ caseId: 'case_01' })
+        .expect(202);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.jobId).toBe('eval:case_01');
+    });
+
+    it('OPERATOR role can dispatch batch cases (returns 202 Accepted)', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/queues/batch')
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .send({ caseIds: ['case_01', 'case_02'] })
+        .expect(202);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.count).toBe(2);
+    });
+  });
+});

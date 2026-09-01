@@ -9,6 +9,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { RecoveryModule } from './modules/recovery/recovery.module';
 import { PolicyGuardModule } from './modules/policy-guard/policy-guard.module';
 import { AIDecisionModule } from './modules/ai-decision/ai-decision.module';
+import { QueuesModule } from './queues/queues.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { AIDecisionModule } from './modules/ai-decision/ai-decision.module';
     RecoveryModule,
     PolicyGuardModule,
     AIDecisionModule,
+    QueuesModule,
   ],
 })
 export class AppModule {}

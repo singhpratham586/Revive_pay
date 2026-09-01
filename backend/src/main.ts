@@ -45,6 +45,7 @@ async function bootstrap() {
     .addTag('Recovery Engine', 'State machine orchestration, lifecycle transitions, and attempt logs')
     .addTag('Policy Guard & Compliance', 'Deterministic safety evaluations, rule thresholds, and signed execution authorizations')
     .addTag('AI Decision Engine', 'Root-cause diagnosis, strategy recommendations, and deterministic offline fallback matrix')
+    .addTag('Queues & Schedulers', 'Asynchronous recovery pipelines, delayed retry timers, and queue health telemetry')
     .addBearerAuth(
       {
         type: 'http',
