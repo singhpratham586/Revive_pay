@@ -13,6 +13,8 @@ import type {
   RecoveryCase, AuditEvent, ActivityFeedItem,
 } from '@/types';
 
+export { useDataSource } from './useDataSource';
+
 // ============================================================
 // useSimulation — Subscribe to simulation engine
 // ============================================================

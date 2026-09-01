@@ -2,7 +2,7 @@
 // RevivePay — Overview Page (Primary Screen)
 // ============================================================
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle, TrendingUp, Target, ShieldCheck,
@@ -10,6 +10,9 @@ import {
   CheckCircle2, FileCheck, Radio, Search, Sparkles
 } from 'lucide-react';
 import { generateMockData } from '@/data/mockData';
+import { dataSource } from '@/services/data-source/dataSource';
+import { useDataSource } from '@/hooks/useDataSource';
+import { DashboardOverviewData } from '@/services/data-source/types';
 import { KpiCard } from '@/components/shared/KpiCard';
 import { RecoveryFunnel, DEFAULT_FUNNEL_STAGES } from '@/components/dashboard/RecoveryFunnel';
 import { RevenueChart } from '@/components/dashboard/RevenueChart';
@@ -31,8 +34,44 @@ const LIFECYCLE_SUMMARY = [
 ];
 
 export function OverviewPage() {
+  const { mode, isLive } = useDataSource();
   const [dateFilter, setDateFilter] = useState('30 Days');
+  const [dashboardData, setDashboardData] = useState<DashboardOverviewData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
   const mockData = useMemo(() => generateMockData(), []);
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+
+    dataSource.getDashboardOverview().then((data) => {
+      if (isMounted) {
+        setDashboardData(data);
+        setIsLoading(false);
+      }
+    }).catch(() => {
+      if (isMounted) setIsLoading(false);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [mode]);
+
+  const activeData = dashboardData || {
+    revenueAtRiskFormatted: '₹4.20L',
+    revenueRecoveredFormatted: '₹2.80L',
+    recoveryRate: 66.7,
+    complianceViolations: 0,
+    activeRecoveryCases: 500,
+    humanEscalations: 40,
+    revenueChartData: mockData.revenueChartData,
+    failureBreakdown: mockData.failureBreakdown,
+    recoveryActionData: mockData.recoveryActionData,
+    activityFeed: mockData.activityFeed,
+    agentHealth: mockData.agentHealth,
+  };
 
   return (
     <div className="flex flex-col gap-6 w-full pb-8">
@@ -40,8 +79,13 @@ export function OverviewPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              AI Autonomous Agent Live
+            <span className={cn(
+              "px-2.5 py-0.5 rounded-full text-xs font-semibold border",
+              isLive
+                ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+            )}>
+              {isLive ? 'Live NestJS Backend Connected' : 'AI Autonomous Agent Live (Simulator)'}
             </span>
             <span className="text-xs text-muted-foreground">• Deterministic Policy Control</span>
           </div>
@@ -70,7 +114,7 @@ export function OverviewPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
         <KpiCard
           title="Revenue At Risk"
-          value="₹4.20L"
+          value={activeData.revenueAtRiskFormatted}
           description="Failed recurring payments"
           icon={AlertTriangle}
           variant="warning"
@@ -80,7 +124,7 @@ export function OverviewPage() {
         />
         <KpiCard
           title="Revenue Recovered"
-          value="₹2.80L"
+          value={activeData.revenueRecoveredFormatted}
           description="Revived by RevivePay"
           icon={TrendingUp}
           variant="success"
@@ -91,7 +135,7 @@ export function OverviewPage() {
         />
         <KpiCard
           title="Recovery Rate"
-          value="66.7%"
+          value={`${activeData.recoveryRate}%`}
           description="Recovered / at risk"
           icon={Target}
           trend="up"
@@ -99,20 +143,20 @@ export function OverviewPage() {
         />
         <KpiCard
           title="Compliance Violations"
-          value="0"
+          value={String(activeData.complianceViolations)}
           description="Unsafe actions blocked"
           icon={ShieldCheck}
           variant="success"
         />
         <KpiCard
           title="Active Recovery Cases"
-          value="500"
+          value={String(activeData.activeRecoveryCases)}
           description="Cases in AI pipeline"
           icon={Activity}
         />
         <KpiCard
           title="Human Escalations"
-          value="40"
+          value={String(activeData.humanEscalations)}
           description="Policy limits exceeded"
           icon={UserCheck}
         />
@@ -176,36 +220,32 @@ export function OverviewPage() {
       {/* Revenue Chart + Recovery Funnel */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-card p-5 rounded-xl border border-border shadow-sm">
-          <RevenueChart data={mockData.revenueChartData} />
+          <RevenueChart data={activeData.revenueChartData} />
         </div>
         <div className="bg-card p-5 rounded-xl border border-border shadow-sm">
-          <h3 className="text-sm font-semibold text-foreground mb-1">Recovery Funnel</h3>
-          <p className="text-xs text-muted-foreground mb-4">Payment recovery pipeline</p>
           <RecoveryFunnel stages={DEFAULT_FUNNEL_STAGES} />
         </div>
       </div>
 
-      {/* Failure Breakdown + Recovery Actions */}
+      {/* Failure Breakdown + Recovery Action Effectiveness */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-card p-5 rounded-xl border border-border shadow-sm">
-          <FailureBreakdown data={mockData.failureBreakdown} />
+          <FailureBreakdown data={activeData.failureBreakdown} />
         </div>
         <div className="bg-card p-5 rounded-xl border border-border shadow-sm">
-          <RecoveryActionEffectiveness data={mockData.recoveryActionData} />
+          <RecoveryActionEffectiveness data={activeData.recoveryActionData} />
         </div>
       </div>
 
-      {/* Activity Feed + Agent Health */}
+      {/* Live AI Activity Feed + Agent Health Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-card p-5 rounded-xl border border-border shadow-sm lg:col-span-2">
-          <ActivityFeed items={mockData.activityFeed} maxItems={10} />
+        <div className="lg:col-span-2 bg-card p-5 rounded-xl border border-border shadow-sm">
+          <ActivityFeed items={activeData.activityFeed as any} maxItems={8} />
         </div>
         <div className="bg-card p-5 rounded-xl border border-border shadow-sm">
-          <AgentHealthPanel items={mockData.agentHealth} casesProcessing={127} />
+          <AgentHealthPanel items={activeData.agentHealth} />
         </div>
       </div>
     </div>
   );
 }
-
-export default OverviewPage;

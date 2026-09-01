@@ -1,7 +1,9 @@
 import React from 'react';
-import { Search, Bell, User, Menu, ChevronRight, Activity } from 'lucide-react';
+import { Search, Bell, Menu, ChevronRight, Server, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
+import { useDataSource } from '@/hooks/useDataSource';
+import { cn } from '@/lib/utils';
 
 export interface Breadcrumb {
   label: string;
@@ -15,6 +17,12 @@ interface HeaderProps {
 }
 
 export function Header({ title, breadcrumbs, onMenuClick }: HeaderProps) {
+  const { mode, setMode, isLive, connectionStatus } = useDataSource();
+
+  const toggleMode = () => {
+    setMode(isLive ? 'SIMULATOR' : 'LIVE_BACKEND');
+  };
+
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-card/95 backdrop-blur px-4 sm:px-6 transition-colors">
       <div className="flex items-center gap-4">
@@ -58,13 +66,43 @@ export function Header({ title, breadcrumbs, onMenuClick }: HeaderProps) {
           />
         </div>
 
-        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-background text-[11px] text-muted-foreground">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
-          <span>Agent Live</span>
-        </div>
+        {/* Mode Switcher Toggle Button */}
+        <button
+          onClick={toggleMode}
+          title={`Click to switch to ${isLive ? 'In-Browser Simulator' : 'Live NestJS Backend'}`}
+          className={cn(
+            'flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-medium transition-colors shadow-sm',
+            isLive
+              ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20',
+          )}
+        >
+          {isLive ? (
+            <>
+              <span className="relative flex h-2 w-2">
+                <span className={cn(
+                  'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
+                  connectionStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-400'
+                )} />
+                <span className={cn(
+                  'relative inline-flex rounded-full h-2 w-2',
+                  connectionStatus === 'connected' ? 'bg-emerald-500' : 'bg-amber-500'
+                )} />
+              </span>
+              <Server className="h-3 w-3" />
+              <span>Live API</span>
+            </>
+          ) : (
+            <>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <Play className="h-3 w-3 fill-current" />
+              <span>Simulator</span>
+            </>
+          )}
+        </button>
 
         {/* Theme Toggle Button */}
         <ThemeToggle />
