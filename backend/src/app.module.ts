@@ -8,6 +8,7 @@ import { UsersModule } from './modules/users/users.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { RecoveryModule } from './modules/recovery/recovery.module';
 import { PolicyGuardModule } from './modules/policy-guard/policy-guard.module';
+import { AIDecisionModule } from './modules/ai-decision/ai-decision.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { PolicyGuardModule } from './modules/policy-guard/policy-guard.module';
     PaymentsModule,
     RecoveryModule,
     PolicyGuardModule,
+    AIDecisionModule,
   ],
 })
 export class AppModule {}

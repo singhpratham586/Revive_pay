@@ -44,6 +44,7 @@ async function bootstrap() {
     .addTag('Payments', 'Subscription payment processing, failure categorization, and sandbox simulation')
     .addTag('Recovery Engine', 'State machine orchestration, lifecycle transitions, and attempt logs')
     .addTag('Policy Guard & Compliance', 'Deterministic safety evaluations, rule thresholds, and signed execution authorizations')
+    .addTag('AI Decision Engine', 'Root-cause diagnosis, strategy recommendations, and deterministic offline fallback matrix')
     .addBearerAuth(
       {
         type: 'http',

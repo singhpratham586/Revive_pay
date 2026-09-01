@@ -295,9 +295,11 @@ model AIDecision {
   isFallback         Boolean      @default(false)
   problemSummary     String
   recommendedAction  String       // Strategy code e.g. "DELAYED_RETRY_PAYDAY_WINDOW"
-  confidenceScore    Float        // e.g. 0.87
+  confidenceScore    Float        // e.g. 0.87 (0.0 to 1.0 or 0 to 100)
   rationaleFactors   String[]     // Array of structured factor strings
   optimalRetryWindow String?      // e.g. "T+18h at 08:30 IST"
+  failureCategory    String?      // TRANSIENT | CUSTOMER_FUNDS | MANDATE | CONFIGURATION | PROVIDER | UNKNOWN
+  riskLevel          String?      // LOW | MEDIUM | HIGH
   createdAt          DateTime     @default(now())
 
   @@index([organizationId])
