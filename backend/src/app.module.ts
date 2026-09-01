@@ -10,6 +10,8 @@ import { RecoveryModule } from './modules/recovery/recovery.module';
 import { PolicyGuardModule } from './modules/policy-guard/policy-guard.module';
 import { AIDecisionModule } from './modules/ai-decision/ai-decision.module';
 import { QueuesModule } from './queues/queues.module';
+import { ExecutorModule } from './modules/executor/executor.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { QueuesModule } from './queues/queues.module';
     PolicyGuardModule,
     AIDecisionModule,
     QueuesModule,
+    ExecutorModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}

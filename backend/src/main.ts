@@ -46,6 +46,8 @@ async function bootstrap() {
     .addTag('Policy Guard & Compliance', 'Deterministic safety evaluations, rule thresholds, and signed execution authorizations')
     .addTag('AI Decision Engine', 'Root-cause diagnosis, strategy recommendations, and deterministic offline fallback matrix')
     .addTag('Queues & Schedulers', 'Asynchronous recovery pipelines, delayed retry timers, and queue health telemetry')
+    .addTag('Recovery Executor', 'Idempotent execution boundary, sandbox payment operations, and cryptographic token verification')
+    .addTag('Webhooks Ingestion', 'HMAC-SHA256 signature verification, event deduplication, and inbound payment gateway triggers')
     .addBearerAuth(
       {
         type: 'http',
