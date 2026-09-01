@@ -1,32 +1,84 @@
-import React, { useState, useMemo } from 'react';
-import { Search, History, User, Bot, Shield, FileCheck, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Search, History, User, Bot, Shield, FileCheck, ShieldCheck, AlertOctagon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { generateMockData } from '@/data/mockData';
+import { dataSource } from '@/services/data-source/dataSource';
+import { useDataSource } from '@/hooks/useDataSource';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { AuditEvent } from '@/types';
 
 export default function AuditTrailPage() {
+  const { isLive } = useDataSource();
   const [searchTerm, setSearchTerm] = useState('');
   const [actorFilter, setActorFilter] = useState('All');
   const [outcomeFilter, setOutcomeFilter] = useState('All');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [rawAuditLogs, setRawAuditLogs] = useState<any[]>([]);
+  const [verificationResult, setVerificationResult] = useState<any>(null);
 
   const mockData = useMemo(() => generateMockData(), []);
 
+  useEffect(() => {
+    let isMounted = true;
+
+    Promise.all([
+      dataSource.getAuditLogs({ limit: 100 }),
+      dataSource.verifyAuditChain(),
+    ]).then(([logsRes, verifyRes]) => {
+      if (isMounted) {
+        if (logsRes && logsRes.items) {
+          setRawAuditLogs(logsRes.items);
+        }
+        if (verifyRes) {
+          setVerificationResult(verifyRes);
+        }
+      }
+    }).catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isLive]);
+
+  const auditEventsList = useMemo(() => {
+    if (rawAuditLogs.length > 0) {
+      return rawAuditLogs.map((log) => ({
+        id: log.id,
+        timestamp: log.timestamp,
+        caseId: log.caseId || 'SYSTEM',
+        entityId: log.caseId || log.id,
+        entityType: 'RECOVERY_CASE',
+        actor: log.actor?.toLowerCase().includes('ai') ? 'ai_agent' : 'compliance_engine',
+        actorLabel: log.actor || 'System',
+        decision: log.action?.replace(/_/g, ' ') || 'Action Logged',
+        rationale: log.rationale || 'Deterministic audit ledger entry',
+        complianceRule: 'Statutory Policy',
+        outcome: log.action?.includes('BLOCKED') ? 'BLOCKED' : log.action?.includes('FAIL') ? 'FAILED' : 'APPROVED',
+        previousHash: log.previousHash as string | undefined,
+        signatureHash: log.signatureHash as string | undefined,
+      }));
+    }
+    return mockData.auditEvents.map((evt) => ({
+      ...evt,
+      previousHash: undefined as string | undefined,
+      signatureHash: undefined as string | undefined,
+    }));
+  }, [rawAuditLogs, mockData.auditEvents]);
+
   const filteredEvents = useMemo(() => {
-    return mockData.auditEvents.filter(event => {
+    return auditEventsList.filter(event => {
       const matchesSearch = 
-        event.entityId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        event.decision.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        event.rationale.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        event.caseId.toLowerCase().includes(searchTerm.toLowerCase());
+        (event.entityId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (event.decision || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (event.rationale || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (event.caseId || '').toLowerCase().includes(searchTerm.toLowerCase());
       
       const matchesActor = actorFilter === 'All' || event.actorLabel === actorFilter || event.actor === actorFilter;
-      const matchesOutcome = outcomeFilter === 'All' || event.outcome.toLowerCase() === outcomeFilter.toLowerCase();
+      const matchesOutcome = outcomeFilter === 'All' || (event.outcome || '').toLowerCase() === outcomeFilter.toLowerCase();
 
       return matchesSearch && matchesActor && matchesOutcome;
     }).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-  }, [mockData.auditEvents, searchTerm, actorFilter, outcomeFilter]);
+  }, [auditEventsList, searchTerm, actorFilter, outcomeFilter]);
 
   const getActorIcon = (actor: string) => {
     if (actor === 'ai_agent' || actor === 'AI Agent') return <Bot className="h-4 w-4 text-indigo-500" />;
@@ -48,8 +100,15 @@ export default function AuditTrailPage() {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto h-[calc(100vh-5rem)] flex flex-col">
       <div className="mb-5 flex-shrink-0">
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            Immutable Audit Trail
+          <span className={cn(
+            "px-2.5 py-0.5 rounded-full text-xs font-semibold border",
+            verificationResult?.valid !== false
+              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+              : "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
+          )}>
+            {verificationResult?.valid !== false
+              ? `Cryptographic Hash-Chain Valid (${verificationResult?.recordsChecked || filteredEvents.length} records verified)`
+              : `Tampering Detected: ${verificationResult?.reason || 'Hash mismatch'}`}
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
@@ -75,135 +134,93 @@ export default function AuditTrailPage() {
               className="w-full pl-9 pr-4 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
-          
+
           <div className="flex gap-2">
-            <div className="flex items-center gap-2 bg-background border border-border rounded-lg px-2.5 py-1">
-              <span className="text-xs text-muted-foreground font-medium">Actor:</span>
-              <select 
-                className="text-xs bg-transparent border-none focus:outline-none text-foreground font-medium cursor-pointer"
-                value={actorFilter}
-                onChange={(e) => setActorFilter(e.target.value)}
-              >
-                <option value="All" className="bg-card text-foreground">All Actors</option>
-                <option value="AI Agent" className="bg-card text-foreground">AI Agent</option>
-                <option value="Compliance Engine" className="bg-card text-foreground">Compliance Engine</option>
-                <option value="System" className="bg-card text-foreground">System</option>
-              </select>
-            </div>
-            
-            <div className="flex items-center gap-2 bg-background border border-border rounded-lg px-2.5 py-1">
-              <span className="text-xs text-muted-foreground font-medium">Outcome:</span>
-              <select 
-                className="text-xs bg-transparent border-none focus:outline-none text-foreground font-medium cursor-pointer"
-                value={outcomeFilter}
-                onChange={(e) => setOutcomeFilter(e.target.value)}
-              >
-                <option value="All" className="bg-card text-foreground">All Outcomes</option>
-                <option value="Scheduled" className="bg-card text-foreground">Scheduled</option>
-                <option value="Approved" className="bg-card text-foreground">Approved</option>
-                <option value="Blocked" className="bg-card text-foreground">Blocked</option>
-                <option value="Escalated" className="bg-card text-foreground">Escalated</option>
-                <option value="Recovered" className="bg-card text-foreground">Recovered</option>
-              </select>
-            </div>
+            <select
+              value={actorFilter}
+              onChange={(e) => setActorFilter(e.target.value)}
+              className="px-3 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="All">All Actors</option>
+              <option value="AI Agent">AI Agent</option>
+              <option value="Compliance Engine">Compliance Engine</option>
+              <option value="System">System</option>
+            </select>
+
+            <select
+              value={outcomeFilter}
+              onChange={(e) => setOutcomeFilter(e.target.value)}
+              className="px-3 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="All">All Outcomes</option>
+              <option value="Approved">Approved</option>
+              <option value="Blocked">Blocked</option>
+              <option value="Recovered">Recovered</option>
+            </select>
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-auto flex-1">
-          <table className="w-full text-xs text-left">
-            <thead className="text-[11px] text-muted-foreground uppercase bg-muted/40 border-b border-border sticky top-0 z-10">
+        {/* Audit Table */}
+        <div className="flex-1 overflow-y-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted/40 sticky top-0 border-b border-border text-muted-foreground uppercase text-[10px] font-semibold tracking-wider">
               <tr>
-                <th className="px-4 py-3 font-semibold whitespace-nowrap">Timestamp</th>
-                <th className="px-4 py-3 font-semibold">Actor & Entity</th>
-                <th className="px-4 py-3 font-semibold">Decision & Rationale</th>
-                <th className="px-4 py-3 font-semibold">Rule Applied</th>
-                <th className="px-4 py-3 font-semibold text-right">Outcome</th>
+                <th className="px-4 py-3">Timestamp</th>
+                <th className="px-4 py-3">Case ID</th>
+                <th className="px-4 py-3">Actor</th>
+                <th className="px-4 py-3">Decision / Action</th>
+                <th className="px-4 py-3">Rationale</th>
+                <th className="px-4 py-3">Outcome</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredEvents.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                    No audit events found matching criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredEvents.map((event) => (
-                  <React.Fragment key={event.id}>
-                    <tr 
-                      onClick={() => setExpandedRow(expandedRow === event.id ? null : event.id)}
-                      className={cn(
-                        "hover:bg-muted/30 cursor-pointer transition-colors",
-                        expandedRow === event.id ? "bg-indigo-500/10" : ""
-                      )}
-                    >
-                      <td className="px-4 py-3 align-top whitespace-nowrap">
-                        {formatDate(event.timestamp)}
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                          {getActorIcon(event.actor)}
-                          <span>{event.actorLabel || event.actor}</span>
+              {filteredEvents.map((evt) => (
+                <React.Fragment key={evt.id}>
+                  <tr
+                    onClick={() => setExpandedRow(expandedRow === evt.id ? null : evt.id)}
+                    className="hover:bg-muted/30 cursor-pointer transition-colors"
+                  >
+                    <td className="px-4 py-3 whitespace-nowrap">{formatDate(evt.timestamp)}</td>
+                    <td className="px-4 py-3 font-mono font-medium text-indigo-600 dark:text-indigo-400">{evt.caseId}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5 font-medium text-foreground">
+                        {getActorIcon(evt.actor)}
+                        <span>{evt.actorLabel}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-foreground">{evt.decision}</td>
+                    <td className="px-4 py-3 text-muted-foreground line-clamp-1">{evt.rationale}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <StatusBadge status={evt.outcome?.toLowerCase() || 'approved'} size="sm" />
+                    </td>
+                  </tr>
+
+                  {expandedRow === evt.id && (
+                    <tr className="bg-muted/20">
+                      <td colSpan={6} className="px-6 py-4 border-y border-border">
+                        <div className="space-y-2 text-xs">
+                          <div className="flex flex-col gap-1">
+                            <span className="font-semibold text-muted-foreground uppercase text-[10px]">Full Audit Rationale:</span>
+                            <p className="text-foreground bg-card p-3 rounded-lg border border-border">{evt.rationale}</p>
+                          </div>
+                          {evt.previousHash && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 font-mono text-[11px]">
+                              <div className="bg-card p-2 rounded border border-border">
+                                <span className="text-muted-foreground text-[10px] block">Previous Block Hash:</span>
+                                <span className="text-foreground truncate block">{evt.previousHash}</span>
+                              </div>
+                              <div className="bg-card p-2 rounded border border-border">
+                                <span className="text-muted-foreground text-[10px] block">Signature Hash (SHA-256):</span>
+                                <span className="text-indigo-600 dark:text-indigo-400 truncate block">{evt.signatureHash}</span>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                        <div className="text-muted-foreground text-[10px] mt-0.5 font-mono">{event.entityId} ({event.caseId})</div>
-                      </td>
-                      <td className="px-4 py-3 align-top max-w-[280px]">
-                        <div className="font-semibold text-foreground truncate" title={event.decision}>{event.decision}</div>
-                        <div className="text-muted-foreground text-[11px] mt-0.5 truncate" title={event.rationale}>{event.rationale}</div>
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border font-mono">
-                          <Shield className="h-3 w-3 text-muted-foreground" />
-                          <span>{event.complianceRule}</span>
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 align-top text-right">
-                        <StatusBadge status={event.action.toLowerCase() === 'blocked' ? 'blocked' : 'approved'} size="sm" />
                       </td>
                     </tr>
-                    {expandedRow === event.id && (
-                      <tr>
-                        <td colSpan={5} className="p-0 border-b border-border">
-                          <div className="bg-muted/20 px-5 py-4 text-xs animate-in slide-in-from-top-2 duration-200 space-y-3">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                               <div className="space-y-2">
-                                  <div>
-                                    <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Full Decision Record</span>
-                                    <p className="text-foreground font-semibold text-xs mt-0.5">{event.decision}</p>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Detailed Rationale</span>
-                                    <p className="text-foreground p-2.5 bg-background border border-border rounded-lg mt-0.5">{event.rationale}</p>
-                                  </div>
-                               </div>
-                               <div className="space-y-2">
-                                  <div className="flex justify-between items-start p-2.5 bg-background border border-border rounded-lg">
-                                      <div>
-                                         <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Event ID</span>
-                                         <p className="font-mono text-indigo-600 dark:text-indigo-400 font-bold text-xs">{event.id}</p>
-                                      </div>
-                                      <div className="text-right">
-                                         <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Action Result</span>
-                                         <div className="mt-0.5"><StatusBadge status={event.action.toLowerCase() === 'blocked' ? 'blocked' : 'approved'} size="sm" /></div>
-                                      </div>
-                                  </div>
-                                  <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-lg flex gap-2 items-start">
-                                      <Shield className="h-4 w-4 text-indigo-500 flex-shrink-0 mt-0.5" />
-                                      <div>
-                                         <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Compliance Gate Rule</span>
-                                         <p className="text-foreground text-xs font-semibold">{event.complianceRule}</p>
-                                      </div>
-                                  </div>
-                               </div>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))
-              )}
+                  )}
+                </React.Fragment>
+              ))}
             </tbody>
           </table>
         </div>

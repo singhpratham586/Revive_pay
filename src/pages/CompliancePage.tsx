@@ -1,13 +1,30 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ShieldCheck, ShieldAlert, Activity, CheckCircle, FileText, ArrowRight, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { generateMockData } from '@/data/mockData';
+import { dataSource } from '@/services/data-source/dataSource';
+import { useDataSource } from '@/hooks/useDataSource';
 import { KpiCard } from '@/components/shared/KpiCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 
 export default function CompliancePage() {
+  const { isLive } = useDataSource();
   const mockData = useMemo(() => generateMockData(), []);
   const [expandedRule, setExpandedRule] = useState<string | null>(null);
+  const [rules, setRules] = useState<any[]>(mockData.complianceRules);
+
+  useEffect(() => {
+    let isMounted = true;
+    dataSource.getPolicyRules().then((res) => {
+      if (isMounted && res && res.length > 0) {
+        setRules(res);
+      }
+    }).catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isLive]);
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
@@ -17,6 +34,14 @@ export default function CompliancePage() {
           <ShieldCheck className="h-8 w-8 text-emerald-400" />
         </div>
         <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className={cn(
+              "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider",
+              isLive ? "bg-indigo-500/20 text-indigo-300" : "bg-emerald-500/20 text-emerald-300"
+            )}>
+              {isLive ? 'Live Policy Guard Service' : 'Simulator Mode'}
+            </span>
+          </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Compliance Center</h1>
           <p className="text-slate-300 text-sm sm:text-base mt-0.5 font-medium">AI decisions cannot bypass the Compliance Engine.</p>
         </div>
@@ -97,7 +122,7 @@ export default function CompliancePage() {
         </div>
         
         <div className="divide-y divide-border">
-          {mockData.complianceRules.map((rule) => (
+          {rules.map((rule) => (
             <div key={rule.id} className="flex flex-col">
               <div 
                 className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/20 cursor-pointer transition-colors"
@@ -114,12 +139,12 @@ export default function CompliancePage() {
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-3 text-xs flex-shrink-0">
-                  <StatusBadge status={rule.status} size="sm" />
+                  <StatusBadge status={rule.status || 'active'} size="sm" />
                   <span className="bg-muted text-muted-foreground px-2.5 py-0.5 rounded-md text-[11px] font-medium border border-border">
-                    {rule.enforcement}
+                    {rule.enforcement || rule.enforcementMode || 'AUTOMATIC'}
                   </span>
                   <div className="flex items-center gap-1.5 text-muted-foreground bg-muted/30 px-2 py-1 rounded border border-border">
-                    <span className="font-bold text-red-600 dark:text-red-400">{rule.actionsBlockedToday}</span>
+                    <span className="font-bold text-red-600 dark:text-red-400">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</span>
                     <span className="text-[11px]">blocked today</span>
                   </div>
                 </div>
@@ -135,7 +160,7 @@ export default function CompliancePage() {
                       </div>
                       <div>
                         <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Threshold Parameter</span>
-                        <p className="text-foreground font-semibold font-mono">{rule.threshold}</p>
+                        <p className="text-foreground font-semibold font-mono">{rule.threshold || rule.thresholdValue}</p>
                       </div>
                     </div>
                     
@@ -144,12 +169,12 @@ export default function CompliancePage() {
                         <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Enforcement Mode</span>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                          <span className="font-semibold text-foreground uppercase text-xs">{rule.enforcement}</span>
+                          <span className="font-semibold text-foreground uppercase text-xs">{rule.enforcement || rule.enforcementMode}</span>
                         </div>
                       </div>
                       <div>
                         <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Violations Blocked Today</span>
-                        <div className="text-2xl font-bold text-red-600 dark:text-red-400">{rule.actionsBlockedToday}</div>
+                        <div className="text-2xl font-bold text-red-600 dark:text-red-400">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</div>
                       </div>
                     </div>
                   </div>

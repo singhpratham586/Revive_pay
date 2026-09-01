@@ -1,14 +1,32 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BarChart as BarChartIcon, TrendingUp, DollarSign, Clock, Users, ArrowUpRight } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   AreaChart, Area 
 } from 'recharts';
 import { KpiCard } from '@/components/shared/KpiCard';
+import { dataSource } from '@/services/data-source/dataSource';
+import { useDataSource } from '@/hooks/useDataSource';
+import { DashboardOverviewData } from '@/services/data-source/types';
 import { formatCurrency } from '@/lib/utils';
 
 export default function AnalyticsPage() {
-  
+  const { isLive } = useDataSource();
+  const [overview, setOverview] = useState<DashboardOverviewData | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    dataSource.getDashboardOverview().then((res) => {
+      if (isMounted && res) {
+        setOverview(res);
+      }
+    }).catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isLive]);
+
   const revenueData = [
     { name: 'Mon', atRisk: 120000, recovered: 35000 },
     { name: 'Tue', atRisk: 150000, recovered: 80000 },
@@ -39,7 +57,7 @@ export default function AnalyticsPage() {
       <div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            Financial Impact
+            {isLive ? 'Live Analytics & Financial Telemetry' : 'Simulator Financial Impact'}
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
@@ -53,14 +71,14 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <KpiCard
           title="Revenue At Risk"
-          value="₹12.5L"
+          value={overview?.revenueAtRiskFormatted || "₹12.5L"}
           icon={DollarSign}
           variant="warning"
           description="Last 30 days"
         />
         <KpiCard
           title="Revenue Recovered"
-          value="₹8.2L"
+          value={overview?.revenueRecoveredFormatted || "₹8.2L"}
           icon={TrendingUp}
           variant="success"
           trend="up"
@@ -69,7 +87,7 @@ export default function AnalyticsPage() {
         />
         <KpiCard
           title="Recovery Rate"
-          value="65.6%"
+          value={`${overview?.recoveryRate || 65.6}%`}
           icon={TrendingUp}
           trend="up"
           trendValue="+5.2pp"
@@ -139,70 +157,64 @@ export default function AnalyticsPage() {
           <h3 className="text-base font-bold text-foreground mb-4">Revenue At Risk vs Recovered</h3>
           <div className="h-64 sm:h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+              <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="colorRecovered" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                  </linearGradient>
                   <linearGradient id="colorAtRisk" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#94a3b8" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
+                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+                  </linearGradient>
+                  <linearGradient id="colorRecovered" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} dy={10} />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  tickFormatter={(val) => `₹${val/1000}k`} 
-                  dx={-10}
-                />
+                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} tickFormatter={(val) => `₹${val/1000}k`} />
                 <Tooltip 
-                  formatter={(value: number) => [`₹${value.toLocaleString('en-IN')}`, '']}
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                  formatter={(val: number) => [`₹${val.toLocaleString('en-IN')}`, '']}
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '0.5rem' }}
                 />
-                <Area type="monotone" dataKey="atRisk" name="At Risk" stroke="#ef4444" fillOpacity={1} fill="url(#colorAtRisk)" />
-                <Area type="monotone" dataKey="recovered" name="Recovered" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorRecovered)" />
+                <Area type="monotone" dataKey="atRisk" name="Revenue At Risk" stroke="#f59e0b" fillOpacity={1} fill="url(#colorAtRisk)" strokeWidth={2} />
+                <Area type="monotone" dataKey="recovered" name="Revenue Recovered" stroke="#10b981" fillOpacity={1} fill="url(#colorRecovered)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Reason Bar Chart */}
+        {/* Failure Reason Bar Chart */}
         <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-sm">
           <h3 className="text-base font-bold text-foreground mb-4">Recovery Rate by Failure Reason</h3>
-          <div className="h-56 sm:h-64">
+          <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={failureReasonData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+              <BarChart data={failureReasonData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
-                <XAxis type="number" domain={[0, 100]} hide />
-                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--foreground))', fontSize: 11 }} width={120} />
+                <XAxis type="number" domain={[0, 100]} stroke="hsl(var(--muted-foreground))" fontSize={11} tickFormatter={(val) => `${val}%`} />
+                <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <Tooltip 
-                  formatter={(value: number) => [`${value}%`, 'Recovery Rate']}
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                  formatter={(val: number) => [`${val}%`, 'Recovery Rate']}
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '0.5rem' }}
                 />
-                <Bar dataKey="rate" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={20} />
+                <Bar dataKey="rate" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={16} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Method Bar Chart */}
+        {/* Payment Method Bar Chart */}
         <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-sm">
           <h3 className="text-base font-bold text-foreground mb-4">Recovery Rate by Payment Method</h3>
-          <div className="h-56 sm:h-64">
+          <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={paymentMethodData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+              <BarChart data={paymentMethodData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
-                <XAxis type="number" domain={[0, 100]} hide />
-                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--foreground))', fontSize: 11 }} width={110} />
+                <XAxis type="number" domain={[0, 100]} stroke="hsl(var(--muted-foreground))" fontSize={11} tickFormatter={(val) => `${val}%`} />
+                <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
                 <Tooltip 
-                  formatter={(value: number) => [`${value}%`, 'Recovery Rate']}
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                  formatter={(val: number) => [`${val}%`, 'Recovery Rate']}
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '0.5rem' }}
                 />
-                <Bar dataKey="rate" fill="#10b981" radius={[0, 4, 4, 0]} barSize={20} />
+                <Bar dataKey="rate" fill="#10b981" radius={[0, 4, 4, 0]} barSize={16} />
               </BarChart>
             </ResponsiveContainer>
           </div>
