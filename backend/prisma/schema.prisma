@@ -54,6 +54,7 @@ enum RecoveryStage {
   VERIFYING
   RECOVERED
   ESCALATED
+  STOPPED
 }
 
 enum RecoveryCaseStatus {
