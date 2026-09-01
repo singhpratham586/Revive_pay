@@ -7,6 +7,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { RecoveryModule } from './modules/recovery/recovery.module';
+import { PolicyGuardModule } from './modules/policy-guard/policy-guard.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RecoveryModule } from './modules/recovery/recovery.module';
     UsersModule,
     PaymentsModule,
     RecoveryModule,
+    PolicyGuardModule,
   ],
 })
 export class AppModule {}

@@ -43,6 +43,7 @@ async function bootstrap() {
     .addTag('Users & RBAC', 'Tenant-isolated user management & role access')
     .addTag('Payments', 'Subscription payment processing, failure categorization, and sandbox simulation')
     .addTag('Recovery Engine', 'State machine orchestration, lifecycle transitions, and attempt logs')
+    .addTag('Policy Guard & Compliance', 'Deterministic safety evaluations, rule thresholds, and signed execution authorizations')
     .addBearerAuth(
       {
         type: 'http',
