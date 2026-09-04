@@ -33,9 +33,9 @@ export function ComplianceGate({ recommendation, result, rulesChecked, reason, c
       {/* Architecture Flow */}
       <div className="space-y-2 mb-4">
         {/* AI Recommendation */}
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3">
-          <p className="text-[10px] font-medium uppercase tracking-wider text-indigo-600 mb-1">AI Recommendation</p>
-          <p className="text-sm font-semibold text-indigo-900">{RECOVERY_ACTION_LABELS[recommendation]}</p>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-[10px] font-medium uppercase tracking-wider text-primary mb-1">AI Recommendation</p>
+          <p className="text-sm font-semibold text-primary">{RECOVERY_ACTION_LABELS[recommendation]}</p>
         </div>
 
         <div className="flex justify-center">

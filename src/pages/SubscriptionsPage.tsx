@@ -30,12 +30,12 @@ export default function SubscriptionsPage() {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
       <div>
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
             Subscription Operations
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
-          <Repeat className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+          <Repeat className="h-7 w-7 text-primary" />
           <span>Subscriptions</span>
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Manage recurring subscription plans, mandate linkage, and lifecycle states</p>
@@ -48,14 +48,14 @@ export default function SubscriptionsPage() {
         <KpiCard title="Payment Rails" value="5 Active" icon={ShieldCheck} variant="success" />
       </div>
 
-      <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="p-4 border-b border-border flex items-center justify-between gap-3 bg-muted/20">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search by customer, plan, or subscription ID..."
-              className="w-full pl-9 pr-4 py-1.5 border border-border rounded-lg text-xs bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full pl-9 pr-4 py-1.5 border border-border rounded-lg text-xs bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -81,7 +81,7 @@ export default function SubscriptionsPage() {
             <tbody className="divide-y divide-border">
               {enrichedSubscriptions.slice(0, 25).map((sub) => (
                 <tr key={sub.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">{sub.id}</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">{sub.id}</td>
                   <td className="px-4 py-3 font-medium text-foreground">{sub.customerName}</td>
                   <td className="px-4 py-3 text-muted-foreground">{sub.plan}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{formatCurrency(sub.amount)}</td>

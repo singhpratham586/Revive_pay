@@ -8,12 +8,12 @@ export default function SettingsPage() {
     <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-6">
       <div>
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
             System Configuration
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
-          <SettingsIcon className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+          <SettingsIcon className="h-7 w-7 text-primary" />
           <span>Settings</span>
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Manage your RevivePay integrations, AI agent parameters, and compliance policies.</p>
@@ -21,9 +21,9 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 gap-5">
         {/* Razorpay Integration */}
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-card rounded-lg border border-border overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border flex items-center space-x-3 bg-muted/20">
-            <CreditCard className="text-indigo-500 h-5 w-5" />
+            <CreditCard className="text-primary h-5 w-5" />
             <h2 className="text-sm sm:text-base font-bold text-foreground">Razorpay Sandbox Gateway</h2>
           </div>
           <div className="p-4 sm:p-5 space-y-4">
@@ -44,7 +44,7 @@ export default function SettingsPage() {
             </div>
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase">API Key Token</p>
-              <div className="mt-1 flex rounded-lg shadow-sm">
+              <div className="mt-1 flex rounded-lg">
                 <input
                   type="password"
                   disabled
@@ -58,9 +58,9 @@ export default function SettingsPage() {
         </div>
 
         {/* AI Agent Config */}
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-card rounded-lg border border-border overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border flex items-center space-x-3 bg-muted/20">
-            <Brain className="text-indigo-500 h-5 w-5" />
+            <Brain className="text-primary h-5 w-5" />
             <h2 className="text-sm sm:text-base font-bold text-foreground">AI Recovery Agent Configuration</h2>
           </div>
           <div className="p-4 sm:p-5 space-y-4">
@@ -89,14 +89,14 @@ export default function SettingsPage() {
         </div>
 
         {/* Compliance Rules */}
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-card rounded-lg border border-border overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border flex items-center space-x-3 bg-muted/20">
-            <Shield className="text-indigo-500 h-5 w-5" />
+            <Shield className="text-primary h-5 w-5" />
             <h2 className="text-sm sm:text-base font-bold text-foreground">Compliance Policy Controls</h2>
           </div>
           <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">Manage deterministic safety gates, opt-out policies, and RBI statutory rules.</p>
-            <Link to="/compliance" className="flex items-center space-x-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">
+            <Link to="/compliance" className="flex items-center space-x-1.5 text-xs font-semibold text-primary hover:text-primary/80 hover:underline shrink-0">
               <span>View Compliance Rules</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -104,9 +104,9 @@ export default function SettingsPage() {
         </div>
 
         {/* Notifications */}
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-card rounded-lg border border-border overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border flex items-center space-x-3 bg-muted/20">
-            <Bell className="text-indigo-500 h-5 w-5" />
+            <Bell className="text-primary h-5 w-5" />
             <h2 className="text-sm sm:text-base font-bold text-foreground">Notification Channels</h2>
           </div>
           <div className="p-4 sm:p-5 space-y-3 divide-y divide-border">

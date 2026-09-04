@@ -12,7 +12,6 @@ export function AppShell() {
     document.title = 'RevivePay — AI Revenue Recovery';
   }, []);
 
-  // Simple title mapping based on path for the header
   const getHeaderInfo = () => {
     const path = location.pathname;
     const routeMap: Record<string, { title: string; breadcrumbs: { label: string; href?: string }[] }> = {
@@ -24,7 +23,7 @@ export function AppShell() {
       '/compliance': { title: 'Compliance Center', breadcrumbs: [{ label: 'Governance' }, { label: 'Compliance' }] },
       '/audit': { title: 'Audit Trail', breadcrumbs: [{ label: 'Governance' }, { label: 'Audit Trail' }] },
       '/analytics': { title: 'Analytics', breadcrumbs: [{ label: 'Reports' }, { label: 'Analytics' }] },
-      '/simulator': { title: 'Demo Simulator', breadcrumbs: [{ label: 'Demo' }, { label: 'Simulator' }] },
+      '/simulator': { title: 'Demo Simulator', breadcrumbs: [{ label: 'Interactive' }, { label: 'Simulator' }] },
       '/settings': { title: 'Settings', breadcrumbs: [{ label: 'System' }, { label: 'Settings' }] },
     };
     return routeMap[path] || { title: 'RevivePay', breadcrumbs: [] };
@@ -36,19 +35,21 @@ export function AppShell() {
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
       <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
       
-      <div className="flex flex-1 flex-col lg:pl-[260px]">
+      <div className="flex flex-1 flex-col lg:pl-64 h-full min-w-0">
         <Header 
           title={title} 
           breadcrumbs={breadcrumbs} 
           onMenuClick={() => setMobileOpen(true)} 
         />
         
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <Outlet />
+        <main className="flex-1 overflow-y-auto fintech-gradient-hero p-4 sm:p-7 lg:p-9">
+          <div className="max-w-7xl mx-auto">
+            <Outlet />
+          </div>
         </main>
       </div>
 
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-right" richColors closeButton />
     </div>
   );
 }

@@ -211,16 +211,16 @@ export const SPEED_INTERVALS: Record<string, number> = {
 // ============================================================
 
 export const STATUS_COLORS: Record<string, string> = {
-  at_risk: 'bg-amber-100 text-amber-800 border-amber-200',
-  diagnosing: 'bg-blue-100 text-blue-800 border-blue-200',
-  recovering: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-  recovered: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  escalated: 'bg-orange-100 text-orange-800 border-orange-200',
-  churned: 'bg-red-100 text-red-800 border-red-200',
-  stopped: 'bg-gray-100 text-gray-800 border-gray-200',
-  approved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  blocked: 'bg-red-100 text-red-800 border-red-200',
-  pending: 'bg-gray-100 text-gray-800 border-gray-200',
+  at_risk: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  diagnosing: 'bg-primary/10 text-primary border-primary/20',
+  recovering: 'bg-primary/10 text-primary border-primary/20',
+  recovered: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  escalated: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20',
+  churned: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
+  stopped: 'bg-slate-500/10 text-slate-700 dark:text-slate-400 border-slate-500/20',
+  approved: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  blocked: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
+  pending: 'bg-slate-500/10 text-slate-700 dark:text-slate-400 border-slate-500/20',
 };
 
 export const FAILURE_COLORS: Record<FailureReason, string> = {

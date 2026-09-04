@@ -74,6 +74,12 @@ export function AgentLifecycleHero({
   onSetSpeed,
 }: AgentLifecycleHeroProps) {
   const [inspectedStageIndex, setInspectedStageIndex] = useState<number>(activeStageIndex);
+  const [selectedScenario, setSelectedScenario] = useState<string>('');
+
+  const handleScenarioSelect = (presetId: string) => {
+    setSelectedScenario(presetId);
+    onSelectScenario?.(presetId);
+  };
 
   // Sync inspected stage with active stage as it advances
   useEffect(() => {
@@ -88,12 +94,12 @@ export function AgentLifecycleHero({
   const currentStage = LIFECYCLE_STAGES[inspectedStageIndex] || LIFECYCLE_STAGES[0];
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden transition-all duration-200">
+    <div className="rounded-lg border border-border bg-card overflow-hidden transition-all duration-200">
       {/* Top Header & Scenario Switcher */}
       <div className="p-4 sm:p-5 border-b border-border bg-muted/20 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+            <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20">
               Live Agent Execution Engine
             </span>
             <span className="text-xs text-muted-foreground">• Deterministic 8-Stage Architecture</span>
@@ -107,36 +113,24 @@ export function AgentLifecycleHero({
         {/* Scenario Presets for the Judge */}
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <span className="text-xs font-medium text-muted-foreground mr-1">Presets:</span>
-          <button
-            onClick={() => onSelectScenario?.('insufficient_balance')}
-            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-background hover:bg-muted text-foreground transition-colors"
-          >
-            ⚡ Insufficient Balance
-          </button>
-          <button
-            onClick={() => onSelectScenario?.('bank_outage')}
-            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-background hover:bg-muted text-foreground transition-colors"
-          >
-            🏦 Bank Outage
-          </button>
-          <button
-            onClick={() => onSelectScenario?.('compliance_block')}
-            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
-          >
-            🛡️ Max Retry Block
-          </button>
-          <button
-            onClick={() => onSelectScenario?.('opt_out')}
-            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 transition-colors"
-          >
-            🛑 Opt-Out Stop
-          </button>
-          <button
-            onClick={() => onSelectScenario?.('timeout')}
-            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 transition-colors"
-          >
-            🔄 Safe Timeout
-          </button>
+          {['insufficient_balance', 'bank_outage', 'compliance_block', 'opt_out', 'timeout'].map(preset => (
+            <button
+              key={preset}
+              onClick={() => handleScenarioSelect(preset)}
+              className={cn(
+                "px-2.5 py-1 text-xs font-medium rounded-lg transition-colors border",
+                selectedScenario === preset 
+                  ? "bg-primary/10 text-primary border-primary/20" 
+                  : "border-border bg-background hover:bg-muted text-foreground"
+              )}
+            >
+              {preset === 'insufficient_balance' && '⚡ Insufficient Balance'}
+              {preset === 'bank_outage' && '🏦 Bank Outage'}
+              {preset === 'compliance_block' && '🛡️ Max Retry Block'}
+              {preset === 'opt_out' && '🛑 Opt-Out Stop'}
+              {preset === 'timeout' && '🔄 Safe Timeout'}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -148,9 +142,9 @@ export function AgentLifecycleHero({
             onClick={onStepNext}
             disabled={isFinal && autoPlay}
             className={cn(
-              "flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition-all",
+              "flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all",
               !isFinal
-                ? "bg-indigo-600 hover:bg-indigo-700 text-white animate-pulse-ring"
+                ? "bg-primary hover:bg-primary/90 text-primary-foreground animate-pulse-ring"
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
             )}
           >
@@ -197,7 +191,7 @@ export function AgentLifecycleHero({
                 className={cn(
                   'px-2.5 py-1 rounded-md capitalize font-medium transition-colors',
                   speed === s
-                    ? 'bg-background text-foreground shadow-sm'
+                    ? 'bg-background text-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -213,6 +207,11 @@ export function AgentLifecycleHero({
         <div className="min-w-[840px] flex items-center justify-between relative">
           {/* Connector Line */}
           <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-border -z-0" />
+          {/* Progress Line Overlay */}
+          <div 
+            className="absolute left-6 top-1/2 -translate-y-1/2 h-0.5 bg-primary -z-0 transition-all duration-500" 
+            style={{ width: `calc(${Math.min(activeStageIndex / 7, 1) * 100}% - 48px)` }}
+          />
 
           {LIFECYCLE_STAGES.map((stage, idx) => {
             const isCompleted = idx < activeStageIndex;
@@ -239,11 +238,11 @@ export function AgentLifecycleHero({
                   className={cn(
                     "w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all duration-300",
                     isCompleted && !isBlockedStep
-                      ? "bg-emerald-500 border-emerald-500 text-white shadow-sm"
+                      ? "bg-primary/10 border-primary/20 text-primary"
                       : isActive && !isBlockedStep
-                      ? "bg-indigo-600 border-indigo-600 text-white ring-4 ring-indigo-500/20 shadow-md animate-pulse"
+                      ? "bg-primary border-primary text-primary-foreground ring-4 ring-primary/20 animate-pulse"
                       : isBlockedStep
-                      ? "bg-red-500 border-red-500 text-white ring-4 ring-red-500/20 shadow-md"
+                      ? "bg-red-500 border-red-500 text-white ring-4 ring-red-500/20"
                       : "bg-card border-border text-muted-foreground group-hover:border-foreground/40"
                   )}
                 >
@@ -260,10 +259,8 @@ export function AgentLifecycleHero({
                 <div className="mt-2 text-center">
                   <p className={cn(
                     "text-xs font-bold whitespace-nowrap",
-                    isActive
-                      ? "text-indigo-600 dark:text-indigo-400"
-                      : isCompleted
-                      ? "text-foreground"
+                    isActive || isCompleted
+                      ? "text-primary"
                       : isBlockedStep
                       ? "text-red-600 dark:text-red-400"
                       : "text-muted-foreground"
@@ -277,7 +274,7 @@ export function AgentLifecycleHero({
 
                 {/* Inspected Indicator Pointer */}
                 {isSelected && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400 mt-1" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1" />
                 )}
               </button>
             );
@@ -291,14 +288,14 @@ export function AgentLifecycleHero({
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+              <div className="p-1.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                 <currentStage.icon className="h-4 w-4" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                   <span>Stage {inspectedStageIndex + 1}: {currentStage.label.split('. ')[1]}</span>
                   {inspectedStageIndex === activeStageIndex && (
-                    <span className="px-2 py-0.5 text-[10px] rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold uppercase tracking-wider animate-pulse">
+                    <span className="px-2 py-0.5 text-[10px] rounded-full bg-primary/10 text-primary font-semibold uppercase tracking-wider animate-pulse">
                       ● Active Execution
                     </span>
                   )}
@@ -318,7 +315,7 @@ export function AgentLifecycleHero({
           </div>
 
           {/* Dynamic Content Per Stage */}
-          <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
             {/* STAGE 1: DETECT */}
             {inspectedStageIndex === 0 && (
               <div className="space-y-4">
@@ -353,9 +350,9 @@ export function AgentLifecycleHero({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg border border-border bg-slate-950 font-mono text-[11px] text-slate-300 overflow-x-auto">
-                  <div className="text-slate-500 mb-1">// Ingested Webhook Payload</div>
-                  <div>&#123;</div>
+                <div className="p-3 rounded-md border border-border bg-muted font-mono text-[11px] text-muted-foreground overflow-x-auto">
+                  <div className="text-muted-foreground/70 mb-1">// Ingested Webhook Payload</div>
+                  <div className="text-foreground">&#123;</div>
                   <div className="pl-4">"event": "payment.failed",</div>
                   <div className="pl-4">"case_id": "{caseData.id}",</div>
                   <div className="pl-4">"amount": {caseData.amount},</div>
@@ -363,7 +360,7 @@ export function AgentLifecycleHero({
                   <div className="pl-4">"error_code": "GATEWAY_{caseData.failureReason.toUpperCase()}",</div>
                   <div className="pl-4">"customer_id": "{caseData.customerId}",</div>
                   <div className="pl-4">"timestamp": "{new Date().toISOString()}"</div>
-                  <div>&#125;</div>
+                  <div className="text-foreground">&#125;</div>
                 </div>
               </div>
             )}
@@ -386,14 +383,14 @@ export function AgentLifecycleHero({
                   </div>
                   <div className="p-3.5 rounded-lg border border-border bg-muted/20">
                     <span className="text-[10px] text-muted-foreground uppercase font-medium">Customer Payment History</span>
-                    <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400 mt-1">8 Cycles Paid (Loyal)</p>
+                    <p className="text-sm font-bold text-primary mt-1">8 Cycles Paid (Loyal)</p>
                     <p className="text-[11px] text-muted-foreground mt-1">Zero historical chargebacks</p>
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-lg border border-border bg-card">
                   <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-                    <Brain className="h-3.5 w-3.5 text-indigo-500" />
+                    <Brain className="h-3.5 w-3.5 text-primary" />
                     <span>AI Diagnostic Rationale</span>
                   </h4>
                   <ul className="space-y-2 text-xs text-muted-foreground">
@@ -411,9 +408,9 @@ export function AgentLifecycleHero({
             {/* STAGE 3: DECIDE */}
             {inspectedStageIndex === 2 && (
               <div className="space-y-4">
-                <div className="p-4 rounded-lg border border-indigo-500/20 bg-indigo-500/5 flex items-start justify-between gap-4">
+                <div className="p-4 rounded-lg border border-primary/20 bg-primary/5 flex items-start justify-between gap-4">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
                       Recommended Strategy
                     </span>
                     <h4 className="text-base font-bold text-foreground mt-0.5">
@@ -425,7 +422,7 @@ export function AgentLifecycleHero({
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] font-medium text-muted-foreground uppercase">Model Confidence</span>
-                    <p className="text-2xl font-black text-indigo-600 dark:text-indigo-400">{caseData.aiConfidence}%</p>
+                    <p className="text-2xl font-black text-primary">{caseData.aiConfidence}%</p>
                   </div>
                 </div>
 
@@ -525,19 +522,19 @@ export function AgentLifecycleHero({
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] text-muted-foreground uppercase font-medium">Idempotency Key</span>
-                        <p className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">idemp_revive_{caseData.id.toLowerCase()}</p>
+                        <p className="text-xs font-mono font-bold text-primary mt-0.5">idemp_revive_{caseData.id.toLowerCase()}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-lg border border-border bg-slate-950 font-mono text-[11px] text-slate-300">
-                      <div className="text-slate-500 mb-1">// Outgoing Financial Instruction</div>
-                      <div className="text-emerald-400">POST /v1/payments/recurring/retry</div>
-                      <div className="text-slate-400 pl-2">&#123;</div>
-                      <div className="text-slate-400 pl-4">"mandate_id": "{caseData.subscriptionId}",</div>
-                      <div className="text-slate-400 pl-4">"amount": {caseData.amount},</div>
-                      <div className="text-slate-400 pl-4">"idempotency_key": "idemp_revive_{caseData.id.toLowerCase()}",</div>
-                      <div className="text-slate-400 pl-4">"compliance_authorization_token": "AUTH_CMP_{Date.now()}"</div>
-                      <div className="text-slate-400 pl-2">&#125;</div>
+                    <div className="p-3 rounded-md border border-border bg-muted font-mono text-[11px] text-muted-foreground">
+                      <div className="text-muted-foreground/70 mb-1">// Outgoing Financial Instruction</div>
+                      <div className="text-primary font-bold">POST /v1/payments/recurring/retry</div>
+                      <div className="pl-2">&#123;</div>
+                      <div className="pl-4">"mandate_id": "{caseData.subscriptionId}",</div>
+                      <div className="pl-4">"amount": {caseData.amount},</div>
+                      <div className="pl-4">"idempotency_key": "idemp_revive_{caseData.id.toLowerCase()}",</div>
+                      <div className="pl-4">"compliance_authorization_token": "AUTH_CMP_{Date.now()}"</div>
+                      <div className="pl-2">&#125;</div>
                     </div>
                   </>
                 )}
@@ -611,9 +608,9 @@ export function AgentLifecycleHero({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg border border-border bg-slate-950 font-mono text-[11px] text-slate-300">
-                  <div className="text-slate-500 mb-1">// Immutable Audit Event Ledger</div>
-                  <div>&#123;</div>
+                <div className="p-3 rounded-md border border-border bg-muted font-mono text-[11px] text-muted-foreground">
+                  <div className="text-muted-foreground/70 mb-1">// Immutable Audit Event Ledger</div>
+                  <div className="text-foreground">&#123;</div>
                   <div className="pl-4">"audit_id": "AUD-LOG-{Date.now()}",</div>
                   <div className="pl-4">"case_id": "{caseData.id}",</div>
                   <div className="pl-4">"actor": "{isBlocked ? 'COMPLIANCE_GATEWAY' : 'REVIVEPAY_AGENT'}",</div>
@@ -622,7 +619,7 @@ export function AgentLifecycleHero({
                   <div className="pl-4">"final_outcome": "{isRecovered ? 'RECOVERED' : 'ESCALATED'}",</div>
                   <div className="pl-4">"amount": {caseData.amount},</div>
                   <div className="pl-4">"timestamp": "{new Date().toISOString()}"</div>
-                  <div>&#125;</div>
+                  <div className="text-foreground">&#125;</div>
                 </div>
               </div>
             )}
@@ -631,9 +628,9 @@ export function AgentLifecycleHero({
 
         {/* Right Column: Financial Safety & Architecture Guarantee */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+          <div className="p-4 rounded-lg border border-border bg-card space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <ShieldAlert className="h-4 w-4 text-indigo-500" />
+              <ShieldAlert className="h-4 w-4 text-primary" />
               <span>Financial Control Architecture</span>
             </h3>
 
@@ -645,8 +642,8 @@ export function AgentLifecycleHero({
 
               <div className="flex justify-center text-muted-foreground">↓</div>
 
-              <div className="p-2.5 rounded-lg border border-border bg-indigo-500/5 border-indigo-500/20">
-                <p className="font-semibold text-indigo-600 dark:text-indigo-400">2. Compliance Authorizes</p>
+              <div className="p-2.5 rounded-lg border border-primary/20 bg-primary/5">
+                <p className="font-semibold text-primary">2. Compliance Authorizes</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">Deterministic checks. AI cannot execute without gate pass.</p>
               </div>
 

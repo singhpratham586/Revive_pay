@@ -1,5 +1,5 @@
 // ============================================================
-// RevivePay — Recovery Action Effectiveness
+// RevivePay — Recovery Action Effectiveness (FinTech Edition)
 // ============================================================
 
 import React from 'react';
@@ -13,36 +13,37 @@ interface RecoveryActionEffectivenessProps {
 
 export function RecoveryActionEffectiveness({ data, className }: RecoveryActionEffectivenessProps) {
   return (
-    <div className={cn('', className)}>
-      <h3 className="text-sm font-semibold text-foreground mb-1">Recovery Action Effectiveness</h3>
-      <p className="text-xs text-muted-foreground mb-4">Performance by recovery strategy</p>
+    <div className={cn('p-1', className)}>
+      <div className="mb-4">
+        <h3 className="text-sm font-bold text-foreground tracking-tight">Recovery Action Effectiveness</h3>
+        <p className="text-xs text-muted-foreground mt-0.5">Empirical yield across automated intervention strategies</p>
+      </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {data.map((item) => (
           <div
             key={item.action}
-            className="p-3 bg-muted/30 rounded-lg border border-border/50 hover:border-border transition-colors"
+            className="p-3 bg-muted/25 rounded-lg border border-border/50 hover:border-primary/30 transition-all duration-150"
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-foreground">{item.action}</span>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold text-foreground">{item.action}</span>
               <span className={cn(
-                'text-xs font-semibold px-2 py-0.5 rounded-full',
-                item.successRate >= 70 ? 'bg-emerald-100 text-emerald-800'
-                  : item.successRate >= 50 ? 'bg-amber-100 text-amber-800'
-                  : 'bg-red-100 text-red-800'
+                'text-[10px] font-bold px-2 py-0.5 rounded-full border tabular-nums',
+                item.successRate >= 70 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                  : item.successRate >= 50 ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                  : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'
               )}>
-                {item.successRate}% success
+                {item.successRate}% Yield
               </span>
             </div>
-            <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
-              <span>{item.cases} cases</span>
-              <span>•</span>
-              <span className="font-medium text-foreground">₹{(item.recovered / 1000).toFixed(0)}K recovered</span>
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-2">
+              <span>{item.cases} transactions evaluated</span>
+              <span className="font-bold text-foreground tabular-nums">₹{(item.recovered / 1000).toFixed(0)}K revived</span>
             </div>
-            <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+            <div className="h-1.5 bg-muted/70 rounded-full overflow-hidden">
               <div
                 className={cn(
-                  'h-full rounded-full transition-all duration-500',
+                  'h-full rounded-full transition-all duration-700 ease-out',
                   item.successRate >= 70 ? 'bg-emerald-500'
                     : item.successRate >= 50 ? 'bg-amber-500'
                     : 'bg-red-500'

@@ -341,7 +341,7 @@ export function SimulatorPage() {
   const progressPct = metrics.totalCases > 0 ? (metrics.casesProcessed / metrics.totalCases) * 100 : 0;
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto pb-12">
+    <div className="space-y-8 max-w-[1400px] mx-auto pb-12">
       {/* Top Banner & Mode Toggle */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
@@ -360,14 +360,14 @@ export function SimulatorPage() {
         </div>
 
         {/* View Mode Tabs: Inspector vs 500-Case Stream */}
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
+        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
           <button
             onClick={() => setViewMode('inspector')}
             className={cn(
               "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all",
               viewMode === 'inspector'
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
             )}
           >
             <Brain className="h-3.5 w-3.5" />
@@ -378,8 +378,8 @@ export function SimulatorPage() {
             className={cn(
               "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all",
               viewMode === 'batch'
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
             )}
           >
             <Activity className="h-3.5 w-3.5" />
@@ -390,7 +390,7 @@ export function SimulatorPage() {
 
       {/* Primary KPI Ribbon */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Revenue At Risk</span>
           <p className="text-lg sm:text-xl font-bold text-red-600 dark:text-red-400 mt-0.5">
             {metrics.revenueAtRisk > 0 ? formatCurrency(metrics.revenueAtRisk) : '₹4.20L'}
@@ -398,7 +398,7 @@ export function SimulatorPage() {
           <p className="text-[10px] text-muted-foreground mt-0.5">500 failed subscriptions</p>
         </div>
 
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 shadow-sm">
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3.5">
           <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase">
             Revenue Recovered
           </span>
@@ -408,7 +408,7 @@ export function SimulatorPage() {
           <p className="text-[10px] text-muted-foreground mt-0.5">Successfully revived</p>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Recovery Rate</span>
           <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
             {metrics.recoveryRate > 0 ? `${metrics.recoveryRate.toFixed(1)}%` : '66.7%'}
@@ -416,13 +416,13 @@ export function SimulatorPage() {
           <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">+36pp vs unmanaged</p>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Compliance Violations</span>
           <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">0</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">100% Policy Adherence</p>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Human Escalations</span>
           <p className="text-lg sm:text-xl font-bold text-orange-600 dark:text-orange-400 mt-0.5">
             {metrics.escalations > 0 ? metrics.escalations : 40}
@@ -430,7 +430,7 @@ export function SimulatorPage() {
           <p className="text-[10px] text-muted-foreground mt-0.5">Policy limits exceeded</p>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Processed Cases</span>
           <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
             {metrics.casesProcessed > 0 ? `${metrics.casesProcessed}/500` : '500/500'}
@@ -456,15 +456,15 @@ export function SimulatorPage() {
 
           {/* Timeline & Live Activity Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-xl border border-border bg-card p-5 shadow-sm">
-              <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
-                <Activity className="h-4 w-4 text-indigo-500" />
+            <div className="lg:col-span-7 rounded-lg border border-border bg-card p-5">
+              <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+                <Activity className="h-4 w-4 text-primary" />
                 <span>Deterministic Audit Timeline for {heroCase.id}</span>
               </h3>
               <CaseTimeline events={heroCase.timeline} />
             </div>
 
-            <div className="lg:col-span-5 rounded-xl border border-border bg-card p-5 shadow-sm">
+            <div className="lg:col-span-5 rounded-lg border border-border bg-card p-5">
               <ActivityFeed items={activityLog} maxItems={8} />
             </div>
           </div>
@@ -475,12 +475,12 @@ export function SimulatorPage() {
       {viewMode === 'batch' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           {/* Controls Bar */}
-          <div className="rounded-xl border border-border bg-card p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-lg border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {state === 'idle' || state === 'completed' ? (
                 <button
                   onClick={start}
-                  className="flex items-center gap-2 bg-indigo-600 text-white px-6 py-2.5 rounded-lg text-xs font-bold hover:bg-indigo-700 shadow-sm transition-colors"
+                  className="flex items-center gap-2 bg-primary text-primary-foreground px-6 py-2.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-colors"
                 >
                   <Play className="h-4 w-4" />
                   <span>START 500-CASE SIMULATION STREAM</span>
@@ -488,7 +488,7 @@ export function SimulatorPage() {
               ) : state === 'running' ? (
                 <button
                   onClick={pause}
-                  className="flex items-center gap-2 bg-amber-500 text-white px-6 py-2.5 rounded-lg text-xs font-bold hover:bg-amber-600 transition-colors"
+                  className="flex items-center gap-2 bg-amber-500 text-white px-6 py-2.5 rounded-lg text-xs font-semibold hover:bg-amber-600 transition-colors"
                 >
                   <Pause className="h-4 w-4" />
                   <span>PAUSE STREAM</span>
@@ -496,7 +496,7 @@ export function SimulatorPage() {
               ) : (
                 <button
                   onClick={resume}
-                  className="flex items-center gap-2 bg-emerald-600 text-white px-6 py-2.5 rounded-lg text-xs font-bold hover:bg-emerald-700 transition-colors"
+                  className="flex items-center gap-2 bg-emerald-600 text-white px-6 py-2.5 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition-colors"
                 >
                   <Play className="h-4 w-4" />
                   <span>RESUME STREAM</span>
@@ -505,7 +505,7 @@ export function SimulatorPage() {
 
               <button
                 onClick={reset}
-                className="flex items-center gap-2 bg-muted text-foreground px-4 py-2.5 rounded-lg text-xs font-medium hover:bg-muted/80 transition-colors"
+                className="flex items-center gap-2 bg-muted text-foreground px-4 py-2.5 rounded-lg text-xs font-medium hover:bg-muted/80 transition-colors border border-border"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Reset</span>
@@ -543,7 +543,7 @@ export function SimulatorPage() {
             </div>
             <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
               <div
-                className="bg-gradient-to-r from-indigo-600 via-blue-500 to-emerald-500 h-2.5 rounded-full transition-all duration-300"
+                className="bg-gradient-to-r from-primary via-blue-500 to-emerald-500 h-2.5 rounded-full transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -551,9 +551,9 @@ export function SimulatorPage() {
 
           {/* Active Streaming Case + Live Activity */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-xl border border-border bg-card p-6 shadow-sm">
-              <h3 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
-                <Activity className="h-4 w-4 text-indigo-500 animate-pulse" />
+            <div className="lg:col-span-7 rounded-lg border border-border bg-card p-6">
+              <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                <Activity className="h-4 w-4 text-primary animate-pulse" />
                 <span>Currently In-Flight Case</span>
               </h3>
 
@@ -578,8 +578,8 @@ export function SimulatorPage() {
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-lg border border-indigo-500/20 bg-indigo-500/5">
-                    <p className="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">Agent Recommendation</p>
+                  <div className="p-4 rounded-lg border border-primary/20 bg-primary/5">
+                    <p className="text-[10px] font-bold uppercase text-primary">Agent Recommendation</p>
                     <p className="text-sm font-bold text-foreground mt-0.5">{RECOVERY_ACTION_LABELS[currentCase.aiRecommendation]}</p>
                     <p className="text-xs text-muted-foreground mt-1">Confidence: {currentCase.aiConfidence}%</p>
                   </div>
@@ -600,7 +600,7 @@ export function SimulatorPage() {
               )}
             </div>
 
-            <div className="lg:col-span-5 rounded-xl border border-border bg-card p-5 shadow-sm">
+            <div className="lg:col-span-5 rounded-lg border border-border bg-card p-5">
               <ActivityFeed items={activityLog} maxItems={12} />
             </div>
           </div>

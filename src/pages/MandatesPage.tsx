@@ -44,7 +44,7 @@ export const MandatesPage: React.FC = () => {
     <div className="flex flex-col gap-6 w-full pb-8">
       <div>
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
             Mandate Hub
           </span>
         </div>
@@ -84,7 +84,7 @@ export const MandatesPage: React.FC = () => {
         />
       </div>
 
-      <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden mt-2">
+      <div className="bg-card rounded-lg border border-border overflow-hidden mt-2">
         <div className="flex flex-col md:flex-row justify-between items-center p-4 border-b border-border gap-3 bg-muted/20">
           <div className="flex overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
             {tabs.map((tab) => (
@@ -94,7 +94,7 @@ export const MandatesPage: React.FC = () => {
                 className={cn(
                   "px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap rounded-lg transition-colors",
                   activeTab === tab
-                    ? "bg-indigo-600 text-white shadow-sm"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
                 )}
               >
@@ -108,7 +108,7 @@ export const MandatesPage: React.FC = () => {
               <input 
                 type="text"
                 placeholder="Search mandates, customers..."
-                className="w-full pl-9 pr-4 py-1.5 text-xs border border-border rounded-lg bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full pl-9 pr-4 py-1.5 text-xs border border-border rounded-lg bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -132,7 +132,7 @@ export const MandatesPage: React.FC = () => {
             <tbody className="divide-y divide-border">
               {filteredMandates.map(m => (
                 <tr key={m.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs text-indigo-600 dark:text-indigo-400 font-semibold">{m.id}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-primary font-semibold">{m.id}</td>
                   <td className="px-4 py-3 font-medium text-foreground">{m.customerName}</td>
                   <td className="px-4 py-3 font-semibold text-foreground">{m.amount ? formatCurrency(m.amount) : 'Varies'}</td>
                   <td className="px-4 py-3 text-muted-foreground">{PAYMENT_METHOD_LABELS[m.paymentMethod] || m.paymentMethod}</td>

@@ -81,7 +81,7 @@ export default function AuditTrailPage() {
   }, [auditEventsList, searchTerm, actorFilter, outcomeFilter]);
 
   const getActorIcon = (actor: string) => {
-    if (actor === 'ai_agent' || actor === 'AI Agent') return <Bot className="h-4 w-4 text-indigo-500" />;
+    if (actor === 'ai_agent' || actor === 'AI Agent') return <Bot className="h-4 w-4 text-primary" />;
     if (actor === 'compliance_engine' || actor === 'Compliance Engine') return <Shield className="h-4 w-4 text-emerald-500" />;
     return <History className="h-4 w-4 text-muted-foreground" />;
   };
@@ -97,9 +97,9 @@ export default function AuditTrailPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto h-[calc(100vh-5rem)] flex flex-col">
-      <div className="mb-5 flex-shrink-0">
-        <div className="flex items-center gap-2">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto h-[calc(100vh-5rem)] flex flex-col space-y-8">
+      <div className="flex-shrink-0">
+        <div className="flex items-center gap-2 mb-2">
           <span className={cn(
             "px-2.5 py-0.5 rounded-full text-xs font-semibold border",
             verificationResult?.valid !== false
@@ -112,7 +112,7 @@ export default function AuditTrailPage() {
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
-          <History className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+          <History className="h-7 w-7 text-primary" />
           <span>Audit Trail</span>
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 flex items-center gap-2">
@@ -121,7 +121,7 @@ export default function AuditTrailPage() {
         </p>
       </div>
 
-      <div className="bg-card rounded-xl shadow-sm border border-border flex flex-col flex-1 min-h-0 overflow-hidden">
+      <div className="bg-card rounded-lg border border-border flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Filters */}
         <div className="p-4 border-b border-border bg-muted/20 flex flex-col md:flex-row gap-3 flex-shrink-0">
           <div className="relative flex-1">
@@ -131,7 +131,7 @@ export default function AuditTrailPage() {
               placeholder="Search by case, entity, decision, rationale..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full pl-9 pr-4 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
 
@@ -139,7 +139,7 @@ export default function AuditTrailPage() {
             <select
               value={actorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
-              className="px-3 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="px-3 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="All">All Actors</option>
               <option value="AI Agent">AI Agent</option>
@@ -150,7 +150,7 @@ export default function AuditTrailPage() {
             <select
               value={outcomeFilter}
               onChange={(e) => setOutcomeFilter(e.target.value)}
-              className="px-3 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="px-3 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="All">All Outcomes</option>
               <option value="Approved">Approved</option>
@@ -181,7 +181,7 @@ export default function AuditTrailPage() {
                     className="hover:bg-muted/30 cursor-pointer transition-colors"
                   >
                     <td className="px-4 py-3 whitespace-nowrap">{formatDate(evt.timestamp)}</td>
-                    <td className="px-4 py-3 font-mono font-medium text-indigo-600 dark:text-indigo-400">{evt.caseId}</td>
+                    <td className="px-4 py-3 font-mono font-medium text-primary">{evt.caseId}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5 font-medium text-foreground">
                         {getActorIcon(evt.actor)}
@@ -205,13 +205,13 @@ export default function AuditTrailPage() {
                           </div>
                           {evt.previousHash && (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 font-mono text-[11px]">
-                              <div className="bg-card p-2 rounded border border-border">
+                              <div className="bg-card p-2 rounded-lg border border-border">
                                 <span className="text-muted-foreground text-[10px] block">Previous Block Hash:</span>
                                 <span className="text-foreground truncate block">{evt.previousHash}</span>
                               </div>
-                              <div className="bg-card p-2 rounded border border-border">
+                              <div className="bg-card p-2 rounded-lg border border-border">
                                 <span className="text-muted-foreground text-[10px] block">Signature Hash (SHA-256):</span>
-                                <span className="text-indigo-600 dark:text-indigo-400 truncate block">{evt.signatureHash}</span>
+                                <span className="text-primary truncate block">{evt.signatureHash}</span>
                               </div>
                             </div>
                           )}

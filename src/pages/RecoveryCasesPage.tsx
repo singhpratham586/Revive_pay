@@ -91,13 +91,13 @@ export function RecoveryCasesPage() {
   };
 
   return (
-    <div className="relative flex flex-col gap-6 w-full pb-8">
+    <div className="relative flex flex-col gap-8 w-full pb-8 animate-fade-in">
       <div>
         <div className="flex items-center gap-2">
           <span className={cn(
             "px-2.5 py-0.5 rounded-full text-xs font-semibold border",
             isLive
-              ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+              ? "bg-primary/10 text-primary border-primary/20"
               : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
           )}>
             {isLive ? 'Live Database Cases' : '500-Record Synthetic Dataset'}
@@ -137,13 +137,13 @@ export function RecoveryCasesPage() {
             placeholder="Search cases..."
             value={searchQuery}
             onChange={e => { setSearchQuery(e.target.value); setPage(0); }}
-            className="w-full h-9 rounded-lg border border-border bg-background pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="w-full h-9 rounded-lg border border-border bg-background pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
           />
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] tracking-wider font-semibold">
@@ -167,9 +167,9 @@ export function RecoveryCasesPage() {
                   <tr
                     key={c.id}
                     onClick={() => setSelectedCase(c)}
-                    className="hover:bg-muted/40 cursor-pointer transition-colors"
+                    className="hover:bg-muted cursor-pointer transition-colors"
                   >
-                    <td className="px-4 py-3 font-mono font-medium text-indigo-600 dark:text-indigo-400">{c.id}</td>
+                    <td className="px-4 py-3 font-mono font-medium text-primary">{c.id}</td>
                     <td className="px-4 py-3 font-medium text-foreground">{c.customerName || 'Customer'}</td>
                     <td className="px-4 py-3 text-muted-foreground">{c.subscriptionPlan || 'Pro Plan'}</td>
                     <td className="px-4 py-3 font-semibold text-foreground">{formatCurrency(c.amount || 2499)}</td>
@@ -178,11 +178,11 @@ export function RecoveryCasesPage() {
                       <div className="flex items-center gap-1.5">
                         <div className="w-12 h-1.5 rounded-full bg-muted overflow-hidden">
                           <div
-                            className="h-full bg-indigo-500"
+                            className="h-full bg-primary"
                             style={{ width: `${c.aiConfidence || 85}%` }}
                           />
                         </div>
-                        <span className="font-mono text-[11px]">{c.aiConfidence || 85}%</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">{c.aiConfidence || 85}%</span>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{recLabel}</td>
@@ -210,14 +210,14 @@ export function RecoveryCasesPage() {
             <button
               onClick={() => setPage(p => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="p-1.5 rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 transition-colors"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
               disabled={page >= totalPages - 1}
-              className="p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="p-1.5 rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 transition-colors"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -227,25 +227,25 @@ export function RecoveryCasesPage() {
 
       {/* Case Details Drawer */}
       {selectedCase && (
-        <div className="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-card border-l border-border shadow-2xl p-6 overflow-y-auto flex flex-col gap-6">
+        <div className="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-card border-l border-border shadow-lg p-6 overflow-y-auto flex flex-col gap-6 animate-slide-up">
           <div className="flex items-center justify-between pb-4 border-b border-border">
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-sm font-bold text-indigo-600 dark:text-indigo-400">{selectedCase.id}</span>
+                <span className="font-mono text-sm font-bold text-primary">{selectedCase.id}</span>
                 <StatusBadge status={selectedCase.status || selectedCase.currentStage} size="sm" />
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">{selectedCase.customerName}</p>
             </div>
             <button
               onClick={() => setSelectedCase(null)}
-              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
           <div className="space-y-4">
-            <div className="bg-muted/30 p-4 rounded-xl border border-border space-y-2">
+            <div className="bg-muted/30 p-4 rounded-lg border border-border space-y-2">
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Amount:</span>
                 <span className="font-bold text-foreground">{formatCurrency(selectedCase.amount || 2499)}</span>
@@ -256,7 +256,7 @@ export function RecoveryCasesPage() {
               </div>
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Recommendation:</span>
-                <span className="font-medium text-indigo-600 dark:text-indigo-400">
+                <span className="font-medium text-primary">
                   {RECOVERY_ACTION_LABELS[selectedCase.aiRecommendation || 'delayed_retry'] || selectedCase.aiRecommendation}
                 </span>
               </div>

@@ -68,7 +68,7 @@ export function MetricCounter({
   };
 
   return (
-    <span className={cn("font-medium", className)}>
+    <span className={cn("font-medium tabular-nums", className)}>
       {prefix}{formatValue(count)}{suffix}
     </span>
   );

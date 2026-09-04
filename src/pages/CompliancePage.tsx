@@ -27,23 +27,23 @@ export default function CompliancePage() {
   }, [isLive]);
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-8 animate-fade-in">
       {/* Banner */}
-      <div className="bg-slate-900 dark:bg-slate-950 rounded-xl p-5 sm:p-6 shadow-md border border-slate-800 flex items-center gap-4 text-white">
-        <div className="bg-slate-800 p-3 rounded-full flex-shrink-0">
-          <ShieldCheck className="h-8 w-8 text-emerald-400" />
+      <div className="bg-card rounded-lg p-5 sm:p-6 border border-border flex items-center gap-4 text-foreground">
+        <div className="bg-primary/10 p-3 rounded-full flex-shrink-0">
+          <ShieldCheck className="h-8 w-8 text-primary" />
         </div>
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className={cn(
               "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider",
-              isLive ? "bg-indigo-500/20 text-indigo-300" : "bg-emerald-500/20 text-emerald-300"
+              isLive ? "bg-primary/10 text-primary" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
             )}>
               {isLive ? 'Live Policy Guard Service' : 'Simulator Mode'}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Compliance Center</h1>
-          <p className="text-slate-300 text-sm sm:text-base mt-0.5 font-medium">AI decisions cannot bypass the Compliance Engine.</p>
+          <p className="text-muted-foreground text-sm sm:text-base mt-0.5 font-medium">AI decisions cannot bypass the Compliance Engine.</p>
         </div>
       </div>
 
@@ -79,43 +79,43 @@ export default function CompliancePage() {
       </div>
 
       {/* Architecture Vis */}
-      <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-sm">
-        <h2 className="text-base font-bold text-foreground mb-4">Financial Control Architecture</h2>
+      <div className="bg-card p-5 sm:p-6 rounded-lg border border-border">
+        <h2 className="text-sm font-semibold text-foreground mb-4">Financial Control Architecture</h2>
         <div className="flex flex-col md:flex-row items-center justify-center gap-4 py-2">
-          <div className="bg-indigo-500/10 border border-indigo-500/20 p-4 rounded-lg flex flex-col items-center w-48 shadow-sm">
-            <Activity className="h-6 w-6 text-indigo-600 dark:text-indigo-400 mb-2" />
+          <div className="bg-primary/10 border border-primary/20 p-4 rounded-lg flex flex-col items-center w-48">
+            <Activity className="h-6 w-6 text-primary mb-2" />
             <span className="font-semibold text-foreground text-center text-sm">1. AI Decision<br/>Agent</span>
           </div>
           
           <ArrowRight className="h-5 w-5 text-muted-foreground hidden md:block" />
           <div className="h-5 w-px bg-border md:hidden block" />
 
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-lg flex flex-col items-center w-56 shadow-md relative overflow-hidden group">
-            <ShieldCheck className="h-7 w-7 text-emerald-400 mb-2 relative z-10" />
-            <span className="font-bold text-white text-center text-sm relative z-10">2. COMPLIANCE GATE</span>
-            <span className="text-[10px] text-slate-400 mt-0.5 relative z-10 font-mono">Deterministic Rules</span>
+          <div className="bg-card border border-border p-4 rounded-lg flex flex-col items-center w-56 relative overflow-hidden group">
+            <ShieldCheck className="h-7 w-7 text-primary mb-2 relative z-10" />
+            <span className="font-bold text-foreground text-center text-sm relative z-10">2. COMPLIANCE GATE</span>
+            <span className="text-[10px] text-muted-foreground mt-0.5 relative z-10 font-mono">Deterministic Rules</span>
           </div>
 
           <ArrowRight className="h-5 w-5 text-muted-foreground hidden md:block" />
           <div className="h-5 w-px bg-border md:hidden block" />
 
           <div className="flex flex-col gap-2.5 w-48">
-             <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-lg flex items-center justify-center gap-2 shadow-sm">
+             <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-lg flex items-center justify-center gap-2">
                <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                <span className="font-semibold text-emerald-700 dark:text-emerald-400 text-xs">Action Allowed</span>
              </div>
-             <div className="bg-red-500/10 border border-red-500/20 p-2.5 rounded-lg flex items-center justify-center gap-2 shadow-sm">
-               <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
-               <span className="font-semibold text-red-700 dark:text-red-400 text-xs">Action Blocked</span>
+             <div className="bg-destructive/10 border border-destructive/20 p-2.5 rounded-lg flex items-center justify-center gap-2">
+               <XCircle className="h-4 w-4 text-destructive" />
+               <span className="font-semibold text-destructive text-xs">Action Blocked</span>
              </div>
           </div>
         </div>
       </div>
 
       {/* Rules Table */}
-      <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-muted/20 flex justify-between items-center">
-          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <FileText className="h-4 w-4 text-muted-foreground" />
             <span>Active Financial & Statutory Policies</span>
           </h2>
@@ -125,7 +125,7 @@ export default function CompliancePage() {
           {rules.map((rule) => (
             <div key={rule.id} className="flex flex-col">
               <div 
-                className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/20 cursor-pointer transition-colors"
+                className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/50 cursor-pointer transition-colors"
                 onClick={() => setExpandedRule(expandedRule === rule.id ? null : rule.id)}
               >
                 <div className="flex items-center gap-3 flex-1">
@@ -143,8 +143,8 @@ export default function CompliancePage() {
                   <span className="bg-muted text-muted-foreground px-2.5 py-0.5 rounded-md text-[11px] font-medium border border-border">
                     {rule.enforcement || rule.enforcementMode || 'AUTOMATIC'}
                   </span>
-                  <div className="flex items-center gap-1.5 text-muted-foreground bg-muted/30 px-2 py-1 rounded border border-border">
-                    <span className="font-bold text-red-600 dark:text-red-400">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</span>
+                  <div className="flex items-center gap-1.5 text-muted-foreground bg-muted/50 px-2 py-1 rounded border border-border">
+                    <span className="font-bold text-destructive">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</span>
                     <span className="text-[11px]">blocked today</span>
                   </div>
                 </div>
@@ -164,7 +164,7 @@ export default function CompliancePage() {
                       </div>
                     </div>
                     
-                    <div className="bg-card p-4 rounded-lg border border-border shadow-sm space-y-3">
+                    <div className="bg-card p-4 rounded-lg border border-border space-y-3">
                       <div>
                         <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Enforcement Mode</span>
                         <div className="flex items-center gap-1.5 mt-0.5">
@@ -174,7 +174,7 @@ export default function CompliancePage() {
                       </div>
                       <div>
                         <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Violations Blocked Today</span>
-                        <div className="text-2xl font-bold text-red-600 dark:text-red-400">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</div>
+                        <div className="text-2xl font-bold text-destructive">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</div>
                       </div>
                     </div>
                   </div>

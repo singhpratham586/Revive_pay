@@ -43,7 +43,7 @@ export async function seed() {
       organizationId: org.id,
       email: 'admin@acmesaas.in',
       fullName: 'Pratham Singh Bisht',
-      passwordHash: '$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6xgnwJsP1uQZg7t1mS2e', // hashed placeholder
+      passwordHash: '$2b$10$Ppm32g.09dPuwzCn8yzxOD07JS1LA3P9qSg4yHR7oSw.tkf20aQu',
       role: UserRole.ADMIN,
     },
     {
@@ -51,7 +51,7 @@ export async function seed() {
       organizationId: org.id,
       email: 'aarav@acmesaas.in',
       fullName: 'Aarav Sharma',
-      passwordHash: '$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6xgnwJsP1uQZg7t1mS2e',
+      passwordHash: '$2b$10$Ppm32g.09dPuwzCn8yzxOD07JS1LA3P9qSg4yHR7oSw.tkf20aQu',
       role: UserRole.OPERATOR,
     },
     {
@@ -59,7 +59,7 @@ export async function seed() {
       organizationId: org.id,
       email: 'priya@acmesaas.in',
       fullName: 'Priya Nair',
-      passwordHash: '$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6xgnwJsP1uQZg7t1mS2e',
+      passwordHash: '$2b$10$Ppm32g.09dPuwzCn8yzxOD07JS1LA3P9qSg4yHR7oSw.tkf20aQu',
       role: UserRole.AUDITOR,
     },
   ];
@@ -570,9 +570,134 @@ export async function seed() {
     },
   ];
 
-  console.log('📦 Seeding database records...');
+  console.log('📦 Seeding database records into PostgreSQL...');
+
+  // 1. Organization
+  await prisma.organization.upsert({
+    where: { id: org.id },
+    update: org,
+    create: org,
+  });
+
+  // 2. Users
+  for (const u of users) {
+    await prisma.user.upsert({
+      where: { id: u.id },
+      update: u,
+      create: u,
+    });
+  }
+
+  // 3. Customers
+  for (const c of customers) {
+    await prisma.customer.upsert({
+      where: { id: c.id },
+      update: c,
+      create: c,
+    });
+  }
+
+  // 4. Subscriptions
+  for (const s of subscriptions) {
+    await prisma.subscription.upsert({
+      where: { id: s.id },
+      update: s,
+      create: s,
+    });
+  }
+
+  // 5. Mandates
+  for (const m of mandates) {
+    await prisma.mandate.upsert({
+      where: { id: m.id },
+      update: m,
+      create: m,
+    });
+  }
+
+  // 6. Payments
+  for (const p of payments) {
+    await prisma.payment.upsert({
+      where: { id: p.id },
+      update: p,
+      create: p,
+    });
+  }
+
+  // 7. Recovery Cases
+  for (const rc of recoveryCases) {
+    await prisma.recoveryCase.upsert({
+      where: { id: rc.id },
+      update: rc,
+      create: rc,
+    });
+  }
+
+  // 8. AI Decisions
+  for (const d of aiDecisions) {
+    await prisma.aIDecision.upsert({
+      where: { id: d.id },
+      update: d,
+      create: d,
+    });
+  }
+
+  // 9. Compliance Rules
+  for (const cr of complianceRules) {
+    await prisma.complianceRule.upsert({
+      where: { id: cr.id },
+      update: cr,
+      create: cr,
+    });
+  }
+
+  // 10. Deterministic Policy Checks
+  for (const pc of policyChecks) {
+    await prisma.policyCheck.upsert({
+      where: { id: pc.id },
+      update: pc,
+      create: pc,
+    });
+  }
+
+  // 11. Recovery Attempts
+  for (const ra of recoveryAttempts) {
+    await prisma.recoveryAttempt.upsert({
+      where: { id: ra.id },
+      update: ra,
+      create: ra,
+    });
+  }
+
+  // 12. Cryptographic Hash-Chained Audit Logs
+  for (const al of auditLogs) {
+    await prisma.auditLog.upsert({
+      where: { id: al.id },
+      update: al,
+      create: al,
+    });
+  }
+
+  // 13. Deduplicated Webhook Events
+  for (const we of webhookEvents) {
+    await prisma.webhookEvent.upsert({
+      where: { id: we.id },
+      update: we,
+      create: we,
+    });
+  }
+
+  // 14. Notification Logs
+  for (const nl of notificationLogs) {
+    await prisma.notificationLog.upsert({
+      where: { id: nl.id },
+      update: nl,
+      create: nl,
+    });
+  }
+
   console.log(`- 1 Organization: ${org.name}`);
-  console.log(`- ${users.length} Users (${users.map(u => u.role).join(', ')})`);
+  console.log(`- ${users.length} Users (${users.map((u) => u.role).join(', ')})`);
   console.log(`- ${customers.length} Customers (including opted-out and high-history profiles)`);
   console.log(`- ${subscriptions.length} Subscriptions`);
   console.log(`- ${mandates.length} Mandates (UPI Autopay, NACH, Card Recurring)`);
@@ -618,18 +743,20 @@ export async function seed() {
       notificationLogs.length,
   };
 
-  console.log(`✅ Total Seed Records generated: ${summary.totalRecords}`);
+  console.log(`✅ Total Seed Records persisted: ${summary.totalRecords}`);
   return summary;
 }
 
 if (require.main === module) {
   seed()
-    .then(() => {
+    .then(async () => {
+      await prisma.$disconnect();
       console.log('🎉 Database seeding completed successfully.');
       process.exit(0);
     })
-    .catch((e) => {
+    .catch(async (e) => {
       console.error('❌ Seeding failed:', e);
+      await prisma.$disconnect();
       process.exit(1);
     });
 }

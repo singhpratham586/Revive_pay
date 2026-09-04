@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Search, BrainCircuit, CheckCircle, XCircle, ChevronRight, ShieldCheck, Check, AlertCircle } from 'lucide-react';
+import { Search, Activity, CheckCircle, XCircle, ChevronRight, ShieldCheck, Check, AlertCircle } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { generateMockData } from '@/data/mockData';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -39,9 +39,9 @@ export default function AIDecisionsPage() {
   }, [mockData.aiDecisions, searchTerm, activeFilter]);
 
   const renderConfidenceBar = (score: number) => {
-    let colorClass = 'bg-emerald-500';
-    if (score < 60) colorClass = 'bg-red-500';
-    else if (score < 80) colorClass = 'bg-amber-500';
+    let colorClass = 'bg-primary';
+    if (score < 60) colorClass = 'bg-destructive';
+    else if (score < 80) colorClass = 'bg-warning';
 
     return (
       <div className="flex items-center gap-2">
@@ -54,24 +54,24 @@ export default function AIDecisionsPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto flex flex-col h-[calc(100vh-5rem)]">
-      <div className="mb-5 flex-shrink-0">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto flex flex-col h-[calc(100vh-5rem)] animate-fade-in">
+      <div className="mb-8 flex-shrink-0">
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-            Cognitive Diagnostics
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+            Decision Logs
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
-          <BrainCircuit className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
-          <span>AI Decision Center</span>
+          <Activity className="h-7 w-7 text-primary" />
+          <span>Automated Decisions</span>
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Structured, auditable AI decisions with deterministic compliance validation</p>
+        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Structured, auditable recovery decisions with deterministic compliance validation</p>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-5 flex-1 min-h-0">
+      <div className="flex flex-col lg:flex-row gap-8 flex-1 min-h-0">
         {/* Main Table */}
         <div className={cn("flex flex-col flex-1 min-w-0 transition-all duration-300", selectedDecision ? "lg:w-2/3 lg:flex-none" : "")}>
-          <div className="bg-card rounded-xl shadow-sm border border-border flex flex-col h-full overflow-hidden">
+          <div className="bg-card rounded-lg border border-border flex flex-col h-full overflow-hidden">
             <div className="p-4 border-b border-border flex flex-col sm:flex-row gap-3 justify-between items-start sm:items-center bg-muted/20">
               <div className="relative w-full sm:w-72 flex-shrink-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -80,20 +80,20 @@ export default function AIDecisionsPage() {
                   placeholder="Search by Decision ID or Case..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-4 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full pl-9 pr-4 py-1.5 border border-border bg-background rounded-lg text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
                 />
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap bg-muted rounded-lg p-0.5 border border-border">
                 {(['All', 'Approved', 'Blocked', 'High Confidence', 'Low Confidence'] as FilterType[]).map((filter) => (
                   <button
                     key={filter}
                     onClick={() => setActiveFilter(filter)}
                     className={cn(
-                      "px-2.5 py-1 text-xs font-medium rounded-lg transition-colors border whitespace-nowrap",
+                      "px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap",
                       activeFilter === filter
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                        : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                        ? "bg-card text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {filter}
@@ -126,12 +126,12 @@ export default function AIDecisionsPage() {
                         key={decision.id} 
                         onClick={() => setSelectedDecision(decision)}
                         className={cn(
-                          "hover:bg-muted/30 cursor-pointer transition-colors group",
-                          selectedDecision?.id === decision.id ? "bg-indigo-500/10" : ""
+                          "hover:bg-muted cursor-pointer transition-colors group",
+                          selectedDecision?.id === decision.id ? "bg-primary/5" : ""
                         )}
                       >
                         <td className="px-4 py-3 align-top">
-                          <div className="font-mono text-xs text-indigo-600 dark:text-indigo-400 font-semibold">{decision.id}</div>
+                          <div className="font-mono text-xs text-primary font-semibold">{decision.id}</div>
                           <div className="text-muted-foreground text-[11px] mt-0.5">{decision.caseId}</div>
                         </td>
                         <td className="px-4 py-3 align-top max-w-[240px]">
@@ -161,7 +161,7 @@ export default function AIDecisionsPage() {
 
         {/* Detail Panel */}
         {selectedDecision && (
-          <div className="w-full lg:w-1/3 flex-shrink-0 bg-card rounded-xl shadow-sm border border-border flex flex-col h-full overflow-hidden animate-in slide-in-from-right-4 duration-300">
+          <div className="w-full lg:w-1/3 flex-shrink-0 bg-card rounded-lg border border-border flex flex-col h-full overflow-hidden animate-slide-up">
             <div className="p-4 border-b border-border flex justify-between items-center bg-muted/20">
               <h3 className="font-bold text-foreground text-sm">Decision Rationale Detail</h3>
               <button 
@@ -175,7 +175,7 @@ export default function AIDecisionsPage() {
             <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
               <div>
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Decision Record</div>
-                <div className="font-mono text-sm font-bold text-indigo-600 dark:text-indigo-400">{selectedDecision.id} ({selectedDecision.caseId})</div>
+                <div className="font-mono text-sm font-bold text-primary">{selectedDecision.id} ({selectedDecision.caseId})</div>
               </div>
 
               {/* Compliance Gate Result */}
@@ -185,12 +185,12 @@ export default function AIDecisionsPage() {
                   "flex items-start gap-2.5 p-3 rounded-lg border",
                   selectedDecision.complianceResult === 'approved'
                     ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-                    : "bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-400"
+                    : "bg-destructive/10 border-destructive/20 text-destructive"
                 )}>
                   {selectedDecision.complianceResult === 'approved' ? (
                     <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                   ) : (
-                    <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                    <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
                   )}
                   <div>
                     <div className="font-bold text-xs">
@@ -202,9 +202,9 @@ export default function AIDecisionsPage() {
               </div>
 
               {/* WHY DID REVIVEPAY CHOOSE THIS ACTION */}
-              <div className="p-3.5 rounded-lg border border-indigo-500/20 bg-indigo-500/5 space-y-3">
-                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
-                  Why Did RevivePay Choose This Action?
+              <div className="p-4 rounded-lg border border-primary/20 bg-primary/5 space-y-3">
+                <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                  Action Recommendation
                 </span>
                 
                 <div>
@@ -217,16 +217,16 @@ export default function AIDecisionsPage() {
                   <ul className="space-y-1.5 mt-1.5">
                     {selectedDecision.factors.map((factor, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs text-foreground">
-                        <Check className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                        <Check className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
                         <span>{factor}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
                 
-                <div className="pt-2 border-t border-indigo-500/10 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                  <BrainCircuit className="h-3 w-3 text-indigo-500" />
-                  <span>Auditable vector only. Hidden chain-of-thought is never exposed.</span>
+                <div className="pt-2 border-t border-primary/10 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <Activity className="h-3 w-3 text-primary" />
+                  <span>Auditable record. Hidden execution traces omitted.</span>
                 </div>
               </div>
               

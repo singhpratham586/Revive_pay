@@ -53,7 +53,7 @@ export default function AnalyticsPage() {
   ];
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-8">
       <div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -61,7 +61,7 @@ export default function AnalyticsPage() {
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">
-          <BarChartIcon className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+          <BarChartIcon className="h-7 w-7 text-primary" />
           <span>Analytics & ROI</span>
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Measurable recurring revenue impact & control group lift</p>
@@ -107,42 +107,42 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Control Group Comparison */}
-      <div className="bg-slate-900 dark:bg-slate-950 rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden border border-slate-800">
+      <div className="bg-card rounded-lg p-6 sm:p-8 border border-border relative overflow-hidden">
         <div className="relative z-10">
-          <h2 className="text-base sm:text-lg font-bold text-white mb-6 uppercase tracking-wider text-center md:text-left flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-emerald-400" />
+          <h2 className="text-sm font-semibold text-foreground mb-6 uppercase tracking-wider text-center md:text-left flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-emerald-500" />
             <span>RevivePay Impact Analysis vs Unmanaged Baseline</span>
           </h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
              <div className="flex gap-4 flex-col sm:flex-row">
-                <div className="bg-slate-800/80 rounded-xl p-5 border border-slate-700 flex-1">
-                   <div className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5">Without RevivePay</div>
-                   <div className="text-3xl sm:text-4xl font-extrabold text-slate-300">31<span className="text-2xl text-slate-500">%</span></div>
-                   <div className="text-xs text-slate-400 mt-1.5">Industry Standard Recovery</div>
+                <div className="bg-muted/30 rounded-lg p-5 border border-border flex-1">
+                   <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider mb-1.5">Without RevivePay</div>
+                   <div className="text-3xl sm:text-4xl font-extrabold text-foreground">31<span className="text-2xl text-muted-foreground">%</span></div>
+                   <div className="text-xs text-muted-foreground mt-1.5">Industry Standard Recovery</div>
                 </div>
                 
-                <div className="bg-emerald-950/60 rounded-xl p-5 border border-emerald-500/40 flex-1 shadow-[0_0_25px_rgba(16,185,129,0.15)]">
-                   <div className="text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-2">
+                <div className="bg-emerald-500/5 rounded-lg p-5 border border-emerald-500/30 flex-1">
+                   <div className="text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-2">
                       <span>With RevivePay</span>
                       <span className="relative flex h-2 w-2">
                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                       </span>
                    </div>
-                   <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400">67<span className="text-2xl text-emerald-500/70">%</span></div>
-                   <div className="text-xs text-emerald-300/80 mt-1.5">AI Autonomous Recovery</div>
+                   <div className="text-3xl sm:text-4xl font-extrabold text-emerald-600 dark:text-emerald-400">67<span className="text-2xl text-emerald-600/70 dark:text-emerald-400/70">%</span></div>
+                   <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80 mt-1.5">AI Autonomous Recovery</div>
                 </div>
              </div>
              
-             <div className="bg-indigo-600 dark:bg-indigo-700 rounded-xl p-6 shadow-lg flex flex-col justify-center items-center text-center border border-indigo-500 relative overflow-hidden h-full">
+             <div className="bg-primary/5 rounded-lg p-6 flex flex-col justify-center items-center text-center border border-primary/20 relative overflow-hidden h-full">
                 <div className="relative z-10">
-                   <div className="text-indigo-200 font-semibold mb-1 uppercase tracking-wider text-xs">Performance Lift</div>
-                   <div className="text-4xl sm:text-5xl font-black text-white mb-3">+36 percentage points</div>
+                   <div className="text-primary font-semibold mb-1 uppercase tracking-wider text-xs">Performance Lift</div>
+                   <div className="text-4xl sm:text-5xl font-black text-primary mb-3">+36 percentage points</div>
                    
-                   <div className="bg-indigo-800/60 rounded-lg py-2.5 px-4 border border-indigo-400/30 backdrop-blur-sm">
-                      <div className="text-indigo-200 text-[10px] uppercase tracking-wider font-semibold">Estimated Monthly Additional Revenue</div>
-                      <div className="text-xl sm:text-2xl font-black text-emerald-300">₹3.40 Lakhs <span className="text-indigo-200 text-xs font-normal">/ mo</span></div>
+                   <div className="bg-card rounded-lg py-2.5 px-4 border border-border">
+                      <div className="text-muted-foreground text-[10px] uppercase tracking-wider font-semibold">Estimated Monthly Additional Revenue</div>
+                      <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">₹3.40 Lakhs <span className="text-muted-foreground text-xs font-normal">/ mo</span></div>
                    </div>
                 </div>
              </div>
@@ -153,8 +153,8 @@ export default function AnalyticsPage() {
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Revenue Chart */}
-        <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-sm col-span-1 lg:col-span-2">
-          <h3 className="text-base font-bold text-foreground mb-4">Revenue At Risk vs Recovered</h3>
+        <div className="bg-card p-5 sm:p-6 rounded-lg border border-border col-span-1 lg:col-span-2">
+          <h3 className="text-sm font-semibold text-foreground mb-4">Revenue At Risk vs Recovered</h3>
           <div className="h-64 sm:h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -183,8 +183,8 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Failure Reason Bar Chart */}
-        <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-sm">
-          <h3 className="text-base font-bold text-foreground mb-4">Recovery Rate by Failure Reason</h3>
+        <div className="bg-card p-5 sm:p-6 rounded-lg border border-border">
+          <h3 className="text-sm font-semibold text-foreground mb-4">Recovery Rate by Failure Reason</h3>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={failureReasonData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
@@ -195,15 +195,15 @@ export default function AnalyticsPage() {
                   formatter={(val: number) => [`${val}%`, 'Recovery Rate']}
                   contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '0.5rem' }}
                 />
-                <Bar dataKey="rate" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={16} />
+                <Bar dataKey="rate" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={16} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Payment Method Bar Chart */}
-        <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-sm">
-          <h3 className="text-base font-bold text-foreground mb-4">Recovery Rate by Payment Method</h3>
+        <div className="bg-card p-5 sm:p-6 rounded-lg border border-border">
+          <h3 className="text-sm font-semibold text-foreground mb-4">Recovery Rate by Payment Method</h3>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={paymentMethodData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>

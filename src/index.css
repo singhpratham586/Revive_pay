@@ -4,48 +4,110 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    /* ============================================================
+       RevivePay — High-End Fintech Light Mode (Primary Reference)
+       Clean, spacious, authentic blue-led, confident financial canvas
+       ============================================================ */
+    --background: 220 20% 98%;           /* Softest crisp off-white #F8FAFC */
+    --foreground: 222 47% 11%;           /* Deep navy-black #0F172A */
+
+    --card: 0 0% 100%;                   /* Pure white card surfaces */
+    --card-foreground: 222 47% 11%;
+
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 238 84% 59%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 95%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 90%;
-    --input: 214.3 31.8% 90%;
-    --ring: 238 84% 59%;
+    --popover-foreground: 222 47% 11%;
+
+    /* Strong Authentic Fintech Blue (Stripe/Coinbase tier) */
+    --primary: 221 83% 53%;              /* #1D63ED */
+    --primary-hover: 221 83% 45%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 214 32% 96%;            /* #F1F5F9 */
+    --secondary-foreground: 222 47% 15%;
+
+    --muted: 214 32% 95%;
+    --muted-foreground: 215 16% 47%;     /* #64748B */
+
+    --accent: 217 91% 97%;               /* Softest blue tint #EFF6FF */
+    --accent-foreground: 221 83% 53%;
+
+    --destructive: 0 72% 51%;            /* Controlled Red #DC2626 */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 32% 91%;               /* #E2E8F0 */
+    --input: 214 32% 91%;
+    --ring: 221 83% 53%;
+
+    /* Extended Semantic Tokens */
+    --surface: 0 0% 100%;
+    --surface-elevated: 210 20% 98%;
+
+    --success: 152 76% 40%;              /* Deep Fintech Green #10B981 */
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 50%;               /* Warm Amber #F59E0B */
+    --warning-foreground: 0 0% 0%;
+
+    /* Chart Palette */
+    --chart-1: 221 83% 53%;              /* Fintech Blue */
+    --chart-2: 152 76% 40%;              /* Success Green */
+    --chart-3: 38 92% 50%;               /* Warning Amber */
+    --chart-4: 0 72% 51%;                /* Destructive Red */
+    --chart-5: 262 83% 58%;              /* Purple Accent */
+
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 98%;
-    --card: 222 44% 11%;
+    /* ============================================================
+       RevivePay — Original Dark Mode (Blue + Black + White)
+       Deep midnight blue-black, electric blue accent, zero neon glow
+       ============================================================ */
+    --background: 226 45% 6%;            /* Deep blue-black #070B14 */
+    --foreground: 210 40% 98%;           /* Crisp White #F8FAFC */
+
+    --card: 225 38% 10%;                 /* Elevated Navy-Black #0E1424 */
     --card-foreground: 210 40% 98%;
-    --popover: 222 44% 11%;
+
+    --popover: 225 38% 12%;
     --popover-foreground: 210 40% 98%;
-    --primary: 238 84% 67%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 222 36% 16%;
+
+    --primary: 217 91% 60%;              /* Refined Electric Blue #3B82F6 */
+    --primary-hover: 217 91% 68%;
+    --primary-foreground: 226 45% 6%;
+
+    --secondary: 225 30% 15%;
     --secondary-foreground: 210 40% 98%;
-    --muted: 222 36% 16%;
-    --muted-foreground: 215 20.2% 70%;
-    --accent: 222 36% 16%;
+
+    --muted: 225 28% 14%;
+    --muted-foreground: 215 20% 65%;     /* #94A3B8 */
+
+    --accent: 224 36% 16%;
     --accent-foreground: 210 40% 98%;
-    --destructive: 0 75% 45%;
+
+    --destructive: 0 63% 45%;
     --destructive-foreground: 210 40% 98%;
-    --border: 222 30% 19%;
-    --input: 222 30% 19%;
-    --ring: 238 84% 67%;
+
+    --border: 225 25% 18%;               /* #1F293D */
+    --input: 225 25% 18%;
+    --ring: 217 91% 60%;
+
+    /* Extended Semantic Tokens */
+    --surface: 225 38% 10%;
+    --surface-elevated: 225 35% 13%;
+
+    --success: 152 76% 44%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 0%;
+
+    /* Chart Palette Dark */
+    --chart-1: 217 91% 62%;
+    --chart-2: 152 76% 46%;
+    --chart-3: 38 92% 55%;
+    --chart-4: 0 72% 55%;
+    --chart-5: 262 83% 65%;
   }
 }
 
@@ -53,16 +115,69 @@
   * {
     @apply border-border;
   }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
-    @apply bg-background text-foreground transition-colors duration-200 antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    @apply bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+    letter-spacing: -0.01em;
   }
 }
 
-/* Custom scrollbars for theme */
+/* ============================================================
+   Atmospheric FinTech Styling Utilities
+   ============================================================ */
+
+.fintech-gradient-hero {
+  background: radial-gradient(circle at 50% 0%, rgba(29, 99, 237, 0.08) 0%, rgba(29, 99, 237, 0.01) 50%, transparent 80%);
+}
+
+.dark .fintech-gradient-hero {
+  background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0.02) 60%, transparent 80%);
+}
+
+.fintech-glass {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .fintech-glass {
+  background: rgba(14, 20, 36, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.fintech-card {
+  @apply rounded-xl border border-border bg-card transition-all duration-200;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px -1px rgba(0, 0, 0, 0.02);
+}
+
+.fintech-card:hover {
+  border-color: hsl(var(--primary) / 0.3);
+  box-shadow: 0 4px 12px 0 rgba(29, 99, 237, 0.04);
+}
+
+.dark .fintech-card:hover {
+  border-color: hsl(var(--primary) / 0.4);
+  box-shadow: 0 4px 16px 0 rgba(59, 130, 246, 0.06);
+}
+
+/* Tabular figures for financial currency */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Minimal Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -75,10 +190,10 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
+  background: hsl(var(--muted-foreground) / 0.4);
 }
 
-/* Custom animations for agent state flow */
+/* Pulse animation */
 @keyframes pulse-ring {
   0% { transform: scale(0.95); opacity: 0.8; }
   50% { transform: scale(1.08); opacity: 0.3; }

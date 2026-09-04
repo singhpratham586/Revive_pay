@@ -13,7 +13,7 @@ interface CaseTimelineProps {
 }
 
 const typeConfig = {
-  ai: { icon: Brain, color: 'text-indigo-600', bg: 'bg-indigo-100', border: 'border-indigo-300' },
+  ai: { icon: Brain, color: 'text-primary', bg: 'bg-primary/10', border: 'border-primary/20' },
   compliance: { icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-100', border: 'border-emerald-300' },
   system: { icon: Cpu, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-300' },
   payment: { icon: CreditCard, color: 'text-blue-600', bg: 'bg-blue-100', border: 'border-blue-300' },
@@ -59,7 +59,7 @@ export function CaseTimeline({ events, className }: CaseTimelineProps) {
                 <div className="flex items-center gap-2">
                   <span className={cn(
                     'text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded',
-                    event.type === 'ai' ? 'bg-indigo-100 text-indigo-700'
+                    event.type === 'ai' ? 'bg-primary/10 text-primary'
                       : event.type === 'compliance' ? 'bg-emerald-100 text-emerald-700'
                       : event.type === 'system' ? 'bg-slate-100 text-slate-700'
                       : 'bg-blue-100 text-blue-700'

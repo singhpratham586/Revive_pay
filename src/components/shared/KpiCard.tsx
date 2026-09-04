@@ -30,27 +30,31 @@ export function KpiCard({
     switch (variant) {
       case 'success':
         return {
-          iconBg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
-          iconColor: 'text-emerald-600 dark:text-emerald-400',
-          borderAccent: 'border-b-4 border-b-emerald-500'
+          iconBg: 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400',
+          accentBorder: 'border-emerald-500/30 hover:border-emerald-500/50',
+          spotlight: 'bg-gradient-to-br from-card via-card to-emerald-500/[0.03]',
+          trendBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
         };
       case 'warning':
         return {
-          iconBg: 'bg-amber-500/10 dark:bg-amber-500/20',
-          iconColor: 'text-amber-600 dark:text-amber-400',
-          borderAccent: 'border-b-4 border-b-amber-500'
+          iconBg: 'bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400',
+          accentBorder: 'border-border hover:border-amber-500/30',
+          spotlight: 'bg-card',
+          trendBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
         };
       case 'danger':
         return {
-          iconBg: 'bg-red-500/10 dark:bg-red-500/20',
-          iconColor: 'text-red-600 dark:text-red-400',
-          borderAccent: 'border-b-4 border-b-red-500'
+          iconBg: 'bg-red-500/10 dark:bg-red-500/20 text-red-600 dark:text-red-400',
+          accentBorder: 'border-border hover:border-red-500/30',
+          spotlight: 'bg-card',
+          trendBg: 'bg-red-500/10 text-red-600 dark:text-red-400',
         };
       default:
         return {
-          iconBg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
-          iconColor: 'text-indigo-600 dark:text-indigo-400',
-          borderAccent: 'border-b-4 border-b-indigo-500'
+          iconBg: 'bg-primary/10 dark:bg-primary/20 text-primary',
+          accentBorder: 'border-border hover:border-primary/30',
+          spotlight: 'bg-card',
+          trendBg: 'bg-primary/10 text-primary',
         };
     }
   };
@@ -59,26 +63,30 @@ export function KpiCard({
 
   return (
     <div className={cn(
-      "group relative overflow-hidden rounded-xl bg-card p-5 sm:p-6 shadow-sm border border-border transition-all hover:-translate-y-0.5 hover:shadow-md",
-      variant === 'success' ? styles.borderAccent : "",
+      "group relative overflow-hidden rounded-xl border p-5 transition-all duration-200 hover:-translate-y-0.5",
+      styles.accentBorder,
+      styles.spotlight,
+      "shadow-[0_1px_3px_0_rgba(0,0,0,0.02)] hover:shadow-[0_6px_16px_0_rgba(29,99,237,0.06)]",
       className
     )}>
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
-        <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg transition-transform group-hover:scale-105", styles.iconBg)}>
-          <Icon className={cn("h-4 w-4", styles.iconColor)} />
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</span>
+        <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg transition-transform group-hover:scale-105", styles.iconBg)}>
+          <Icon className="h-4 w-4" />
         </div>
       </div>
       
       <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{value}</span>
+        <span className="text-2xl sm:text-[28px] font-bold tracking-tight text-foreground tabular-nums">
+          {value}
+        </span>
       </div>
       
       {(trend || description || comparison) && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
           {trend && (
             <span className={cn(
-              "flex items-center font-bold px-1.5 py-0.5 rounded",
+              "inline-flex items-center font-semibold px-1.5 py-0.5 rounded text-[11px]",
               trend === 'up' ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : trend === 'down' ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-muted text-muted-foreground"
             )}>
               {trend === 'up' && <ArrowUpRight className="mr-0.5 h-3.5 w-3.5" />}
@@ -88,10 +96,10 @@ export function KpiCard({
             </span>
           )}
           {comparison && (
-            <span className="text-muted-foreground">{comparison}</span>
+            <span className="text-[11px] text-muted-foreground">{comparison}</span>
           )}
           {description && !comparison && (
-            <span className="text-muted-foreground">{description}</span>
+            <span className="text-[11px] text-muted-foreground">{description}</span>
           )}
         </div>
       )}
