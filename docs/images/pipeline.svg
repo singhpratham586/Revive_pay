@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="566" viewBox="0 0 1200 566" role="img" aria-labelledby="title desc">
+  <title id="title">A successful sandbox recovery in eight stages</title>
+  <desc id="desc">Follow the arrows across the top row, then right to left on the bottom. A network timeout leads to a scheduled retry, a fresh policy check and one verified payment.</desc>
+  <defs>
+    <linearGradient id="green" x2="1" y2="1">
+      <stop stop-color="#386e57"/><stop offset="1" stop-color="#194333"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="1.2" fill="#98aa9e" opacity=".25"/>
+    </pattern>
+    <path id="arrow" d="M0 0h31m-8-8 8 8-8 8" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#477260" stroke-width="3.2"/>
+  </defs>
+  <rect width="1200" height="566" fill="#f1f2ed" rx="26"/>
+  <rect width="1200" height="566" fill="url(#dots)" rx="26"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="40" y="59" font-size="34" font-weight="bold" letter-spacing="-1.2" fill="#192922">Sandbox recovery</text>
+    <circle cx="907" cy="47" r="6.5" fill="#3a7459"/>
+    <text x="926" y="54" fill="#436652" font-size="19" letter-spacing="1.6" font-weight="bold">SUCCESSFUL RETRY</text>
+    <g>
+      <use href="#arrow" transform="translate(292 189)"/><use href="#arrow" transform="translate(584 189)"/><use href="#arrow" transform="translate(876 189)"/>
+      <use href="#arrow" transform="translate(1038 291) rotate(90)"/>
+      <use href="#arrow" transform="translate(908 429) rotate(180)"/><use href="#arrow" transform="translate(616 429) rotate(180)"/><use href="#arrow" transform="translate(324 429) rotate(180)"/>
+    </g>
+    <g transform="translate(40 94)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#f9ead8"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#9e602b" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="3"/><path d="M1 9h22M6 15h3m8-3v2.5m0 2.5h.01"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">01</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Detect</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Verify the signed<tspan x="22" dy="25">failure webhook.</tspan></text>
+    </g>
+    <g transform="translate(332 94)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#e1efe7"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m16 16 6 6M4 11h3l2-5 3 8 2-3h2"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">02</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Diagnose</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Identify a network<tspan x="22" dy="25">timeout.</tspan></text>
+    </g>
+    <g transform="translate(624 94)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#e1efe7"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v15a2 2 0 0 0 2 2h6M5 12h11a4 4 0 0 0 4-4V6M16 8l4-4 4 4"/><circle cx="5" cy="4" r="2.5"/><circle cx="16" cy="21" r="2.5"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">03</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Decide</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Choose a retry<tspan x="22" dy="25">window.</tspan></text>
+    </g>
+    <g transform="translate(916 94)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#e1efe7"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 4v6q0 6-9 10Q3 18 3 12V6zM8 12l3 3 5-6"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">04</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Check policy</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Check the mandate<tspan x="22" dy="25">and four other rules.</tspan></text>
+    </g>
+    <g transform="translate(916 334)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#e1efe7"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 5v7l5 3"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">05</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Schedule</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Wait in Redis, then<tspan x="22" dy="25">recheck policy.</tspan></text>
+    </g>
+    <g transform="translate(624 334)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#e1efe7"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6l3 3m0-6v6h-6m6 3a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">06</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Execute</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Use a fresh token<tspan x="22" dy="25">and a stable key.</tspan></text>
+    </g>
+    <g transform="translate(332 334)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="#ffffff" stroke="#dfe6df"/>
+      <circle cx="45" cy="44" r="24" fill="#e1efe7"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 8h20m-14 6 3 3 5-6"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#688476">07</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="#1d3026">Verify</text>
+      <text x="22" y="137" font-size="20" fill="#475e53">Confirm the sandbox<tspan x="22" dy="25">payment succeeded.</tspan></text>
+    </g>
+    <g transform="translate(40 334)">
+      <rect y="3" width="244" height="190" rx="20" fill="#294d3c" opacity=".07"/>
+      <rect width="244" height="190" rx="20" fill="url(#green)" stroke="#214835"/>
+      <circle cx="45" cy="44" r="24" fill="#c2efd5"/>
+      <g transform="translate(31 30) scale(1.17)" fill="none" stroke="#24593f" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m7 12 4 4 6-8"/></g>
+      <text x="220" y="52" text-anchor="end" font-size="23" font-weight="bold" letter-spacing="1.5" fill="#c9f0d9">08</text>
+      <text x="22" y="103" font-size="28" font-weight="bold" letter-spacing="-.75" fill="white">Recover</text>
+      <text x="22" y="137" font-size="20" fill="#e0f6ea">Settle the payment<tspan x="22" dy="25">and log the result.</tspan></text>
+    </g>
+  </g>
+</svg>
