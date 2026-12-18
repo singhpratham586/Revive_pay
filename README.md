@@ -159,7 +159,8 @@ flowchart TD
     RedisQueue --> RetryWorker
     RedisQueue --> CooldownWorker
     RedisQueue --> BatchWorker
-    RetryWorker -->|Policy approved| Ready[Awaiting explicit execution]
+    RetryWorker -->|Approved sandbox retry| IdempotentExec
+    RetryWorker -->|Approved outside sandbox| Ready[Awaiting explicit execution]
     Ready -->|Authorized request| IdempotentExec
     IdempotentExec --> ProviderAdapter
     ProviderAdapter --> Sandbox[Sandbox payment provider]
@@ -206,7 +207,7 @@ flowchart LR
     S4 -->|Verdict: REJECTED / Max Retries| T_STP
     S4 -->|Verdict: High Value Threshold| T_ESC
 
-    S5 -->|Policy recheck and explicit execution| S6
+    S5 -->|Policy approval and sandbox or operator authorization| S6
     S6 -->|Webhook / API Status| S7
 
     S7 -->|Charge Confirmed| T_REC
@@ -240,7 +241,6 @@ sequenceDiagram
     participant AI as 🧠 Gemini AI Engine
     participant Guard as 🛡️ RBI Policy Guard
     participant Queue as ⚡ BullMQ / Redis
-    participant Operator as Operator
     participant Exec as 🚀 Idempotent Executor
     participant Audit as 🔗 Audit Ledger (SHA-256)
 
@@ -262,16 +262,17 @@ sequenceDiagram
     SM->>Queue: Schedule the retry for the recommended window
     Note over Queue: Timer expires
     Queue->>Guard: Recheck policy
-    Guard-->>Queue: APPROVED
-    Note over Queue: READY_FOR_EXECUTION
-    Operator->>Guard: Request authorization for this case
-    Guard-->>Operator: Signed authorization
-    Operator->>Exec: Execute with authorization and idempotency key
-    Exec->>Exec: Reserve the unique attempt key in PostgreSQL
-    Exec->>Gateway: Simulate the sandbox retry
-    Gateway-->>Exec: SUCCESS
-    Exec->>SM: Transition case to RECOVERED
-    Exec->>Audit: Append RECOVERY_SUCCEEDED
+    Guard-->>Queue: APPROVED with a fresh authorization
+    alt Organization and provider both use the sandbox
+        Queue->>Exec: Execute the authorized retry automatically
+        Exec->>Exec: Reserve the attempt key in PostgreSQL
+        Exec->>Gateway: Simulate the sandbox retry
+        Gateway-->>Exec: SUCCESS
+        Exec->>SM: Verify payment and mark the case RECOVERED
+        Exec->>Audit: Append RECOVERY_SUCCEEDED
+    else Automatic execution disabled
+        Note over Queue: READY_FOR_EXECUTION requires an authorized operator
+    end
 ```
 
 ---
@@ -285,7 +286,7 @@ sequenceDiagram
 | **3** | `DECIDING` | Customer payment history & failure taxonomy | Invokes **Gemini 2.0 AI Engine** with strict JSON schema. If AI latency > 800ms, engages **Deterministic Fallback Matrix**. | `COMPLIANCE_CHECK`, `ESCALATED`, `STOPPED` |
 | **4** | `COMPLIANCE_CHECK`| Proposed AI strategy + Case Context | Deterministic evaluation of all 5 statutory rules. **Zero AI override allowed**. | `ACTION_SCHEDULED`, `ESCALATED`, `STOPPED` |
 | **5** | `ACTION_SCHEDULED`| Policy Verdict: `APPROVED` | Schedules a BullMQ retry and checks policy again when the timer fires. | `ACTION_EXECUTING`, `ESCALATED`, `STOPPED` |
-| **6** | `ACTION_EXECUTING`| Authorized execution request | Reserves the idempotency key in PostgreSQL and calls the sandbox provider. | `VERIFYING`, `ESCALATED` |
+| **6** | `ACTION_EXECUTING`| Automatic sandbox retry or authorized operator request | Reserves the idempotency key in PostgreSQL and calls the configured provider. | `VERIFYING`, `ESCALATED` |
 | **7** | `VERIFYING` | Direct provider callback or synchronous response | Polls or verifies authoritative payment confirmation from banking rails. | `RECOVERED`, `ESCALATED`, `DIAGNOSING` |
 | **8** | `RECOVERED` | Gateway verified `SUCCESS` | Emits recovery analytics, releases locks, sends customer receipt, and logs cryptographic audit record. | *Terminal State* |
 
@@ -491,7 +492,9 @@ The API starts all four BullMQ workers. The local Compose service uses Redis 7 w
 
 - Check `GET /api/v1/health` for database and Redis connectivity. With a bearer token, `GET /api/v1/queues/health` also checks worker readiness and paused queues and reports job counts.
 - If Redis is down when a failed payment arrives, the webhook returns HTTP 503. Redeliver the signed event with the same provider and event ID after recovery. A processed duplicate returns HTTP 200 without triggering another evaluation.
-- The scheduled retry worker rechecks policy. `READY_FOR_EXECUTION` means the check passed. An authorized caller must still obtain a fresh policy token and call `POST /api/v1/executor/execute` with an idempotency key. The provider is a sandbox.
+- When the retry timer expires, the worker rechecks policy and the payment amount. It automatically executes an approved retry only when `Organization.sandboxMode` is true and the configured provider is `SandboxPaymentProvider`. The worker uses a fresh authorization token in memory. It never sends that token to Redis.
+- A successful simulation settles the payment, marks the case `RECOVERED`, and records the attempt and audit entry together. A transient error rolls back the transaction. BullMQ retries with the same key for that organization, case and attempt number.
+- Outside the sandbox, approved jobs return `READY_FOR_EXECUTION` with no automatic payment. An operator can obtain a fresh policy authorization and submit `POST /api/v1/executor/execute` with an idempotency key. Blocked retries escalate for review.
 
 To run the integration test, use a disposable, migrated PostgreSQL database and Redis instance. Run this PowerShell example in the backend directory with the local Compose defaults.
 
@@ -501,7 +504,7 @@ $env:TEST_REDIS_URL = "redis://127.0.0.1:6379/1"
 npm run test:queues
 ```
 
-The test uses a separate organization and queue prefix. It sends a signed webhook twice, promotes the long retry timers, checks a real cooldown timer, batches cases, tests an opt-out, and verifies one explicit sandbox execution and its audit record. It cleans up its own test data.
+The test signs in as a temporary operator and creates a failed sandbox payment through the API. It delivers the signed failure webhook twice, verifies the four-hour retry window, then shortens only the test timer to 1.5 seconds. BullMQ runs the retry automatically. The test verifies the settled payment, recovery case, dashboard totals and audit chain through the API. It also covers a transient provider error, duplicate jobs, a sandbox mode change, an opt-out, batches and cooldowns. Each run cleans up its own organization and queue prefix.
 
 ---
 

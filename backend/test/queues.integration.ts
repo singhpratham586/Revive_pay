@@ -19,11 +19,9 @@ import {
 } from '../src/queues/queue.constants';
 import { RecoveryQueueService } from '../src/queues/services/recovery-queue.service';
 import { QueueHealthService } from '../src/queues/services/queue-health.service';
-import { ExecutorService } from '../src/modules/executor/services/executor.service';
-import { PolicyGuardService } from '../src/modules/policy-guard/policy-guard.service';
+import * as bcrypt from 'bcrypt';
 import { PAYMENT_PROVIDER } from '../src/modules/payments/interfaces/payment-provider.interface';
 import { SandboxPaymentProvider } from '../src/modules/payments/providers/sandbox-payment.provider';
-import { AuditVerifierService } from '../src/modules/audit/services/audit-verifier.service';
 import type { JobExecutionResult } from '../src/queues/queue.types';
 
 async function main() {
@@ -38,6 +36,7 @@ async function main() {
   });
   const { AppModule } = await import('../src/app.module');
   const app = await NestFactory.create(AppModule, { logger: ['error'] });
+  app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   const prisma = app.get(PrismaService);
   const factory = app.get(QueueFactory);
@@ -108,11 +107,28 @@ async function main() {
       paymentMethod: 'UPI_AUTOPAY', maxAmountInPaise: 20000,
     } });
     const data = { organizationId, subscriptionId: subscription.id, amountInPaise: 9900 };
-    const payment = await prisma.payment.create({ data });
+    const http = request(app.getHttpServer());
+    const credentials = { email: prefix + '@example.com', password: randomUUID() };
+    await prisma.user.create({ data: {
+      organizationId, fullName: 'Queue test', role: 'OPERATOR', email: credentials.email,
+      passwordHash: await bcrypt.hash(credentials.password, 6),
+    } });
+    const login = await http.post('/api/v1/auth/login').send(credentials).expect(200);
+    const bearer = 'Bearer ' + login.body.accessToken;
+    const get = async (path: string) => (await http.get('/api/v1/' + path)
+      .set('Authorization', bearer).expect(200)).body;
+
+    const initial = await http.post('/api/v1/payments').set('Authorization', bearer).send({
+      subscriptionId: subscription.id, amountInPaise: data.amountInPaise,
+      idempotencyKey: prefix, simulationScenario: 'NETWORK_TIMEOUT',
+    }).expect(201);
+    const payment = initial.body;
+    assert.equal(payment.status, 'FAILED');
+    assert.equal(payment.gatewayErrorCode, 'GATEWAY_NETWORK_TIMEOUT');
     const event = { eventId: prefix, eventType: 'payment.failed', organizationId,
-      payload: { paymentId: payment.id, errorCode: 'NETWORK_TIMEOUT' } };
+      payload: { paymentId: payment.id, errorCode: payment.gatewayErrorCode, failureReason: payment.failureReason } };
     const signature = createHmac('sha256', secret).update(JSON.stringify(event)).digest('hex');
-    const send = () => request(app.getHttpServer()).post('/webhooks/sandbox')
+    const send = () => http.post('/api/v1/webhooks/sandbox')
       .set('x-webhook-signature', signature).send(event).expect(200);
     assert.equal((await send()).body.duplicate, false);
     assert.equal((await send()).body.duplicate, true);
@@ -124,22 +140,99 @@ async function main() {
     assert.equal(delayed.length, 1);
     assert.equal(delayed[0].data.caseId, first.id);
     assert.equal(delayed[0].delay, 4 * 3600000);
-    // Advance only this isolated four-hour test job. Other timers below run in real time.
-    await delayed[0].promote();
-    await waitFor(retry, 'READY_FOR_EXECUTION', first.id);
+    // Keep the production four-hour window above, then shorten only this isolated
+    // timer. BullMQ must wake the worker, authorize and execute on its own.
     assert.equal(await prisma.recoveryAttempt.count({ where: { organizationId } }), 0);
+    const firstChecks = await prisma.policyCheck.count({ where: { caseId: first.id } });
+    assert(firstChecks > 0);
+    const due = Date.now() + 1500;
+    await delayed[0].changeDelay(1500);
+    const automatic = await waitFor(retry, 'RECOVERED', first.id);
+    assert.equal(automatic.result.success, true);
+    assert(!JSON.stringify(automatic.result).includes('authorizationToken'));
+    const settled = await prisma.recoveryCase.findUniqueOrThrow({
+      where: { id: first.id }, include: { payment: true, recoveryAttempts: true, auditLogs: true },
+    });
+    assert.equal(settled.currentStage, 'RECOVERED');
+    assert.equal(settled.status, 'RECOVERED');
+    assert.equal(settled.outcome, 'RECOVERED');
+    assert.equal(settled.recoveredAmountInPaise, data.amountInPaise);
+    assert.equal(settled.payment.status, 'SUCCESS');
+    assert(settled.verifiedAt && settled.resolvedAt && settled.actionExecutedAt);
+    assert(settled.actionExecutedAt.getTime() >= due - 50);
+    assert.equal(settled.recoveryAttempts.length, 1);
+    const [attempt] = settled.recoveryAttempts;
+    assert.equal(attempt.status, 'SUCCESS');
+    assert.equal(attempt.attemptNumber, 1);
+    assert.match(attempt.gatewayRefId!, /^rzp_test_/);
+    assert.match(attempt.idempotencyKey, /^sandbox-retry-[a-f0-9]{64}$/);
+    assert.equal(settled.auditLogs.length, 1);
+    assert.equal(settled.auditLogs[0].action, 'RECOVERY_SUCCEEDED');
+    assert.equal((settled.auditLogs[0].metadata as { automatic: boolean }).automatic, true);
+    assert.equal(await prisma.policyCheck.count({ where: { caseId: first.id } }), firstChecks * 2);
+    const updatedPayment = await get('payments/' + payment.id);
+    assert.equal(updatedPayment.status, 'SUCCESS');
+    assert.equal(updatedPayment.gatewayErrorCode, null);
+    assert.equal(updatedPayment.failureReason, null);
+    const caseView = await get('recovery/cases/' + first.id);
+    assert.equal(caseView.currentStage, 'RECOVERED');
+    const overview = await get('analytics/overview');
+    assert.equal(overview.recoveredCases, 1);
+    assert.equal(overview.revenueRecoveredPaise, data.amountInPaise);
+    console.log('PASS timer to automatic sandbox recovery, settled payment and analytics');
 
-    // Explicit sandbox handoff. Queue readiness alone must never issue a debit.
-    const auth = await app.get(PolicyGuardService).evaluateProposal(organizationId, {
-      recoveryCaseId: first.id, proposedAction: 'DELAYED_RETRY', proposedAmountInPaise: 9900,
+    // A delivery after the completed job has been removed must remain harmless.
+    await jobs.enqueueScheduledRetry(delayed[0].data, 0);
+    await waitFor(retry, 'DISCARDED', first.id);
+    assert.equal((await send()).body.duplicate, true);
+    assert.equal(await prisma.recoveryAttempt.count({ where: { organizationId } }), 1);
+
+    // Throw once before the sandbox call. The transaction must roll back and
+    // BullMQ must retry with the same key, leaving just one successful attempt.
+    const transientPayment = await prisma.payment.create({ data: { ...data, status: 'FAILED' } });
+    const transient = await prisma.recoveryCase.create({ data: { organizationId, paymentId: transientPayment.id } });
+    await jobs.enqueueEvaluation({
+      caseId: transient.id, organizationId, paymentId: transientPayment.id, correlationId: prefix, createdAt: Date.now(),
     });
-    assert(auth.authorizationToken);
-    const execution = await app.get(ExecutorService).executeRecovery({
-      organizationId, recoveryCaseId: first.id, authorizationToken: auth.authorizationToken, idempotencyKey: prefix,
+    await waitFor(evaluation, 'SCHEDULED_RETRY', transient.id);
+    const [transientTimer] = await scheduled.getDelayed();
+    assert.equal(transientTimer.data.caseId, transient.id);
+    const provider = app.get<SandboxPaymentProvider>(PAYMENT_PROVIDER);
+    const originalCreate = provider.createPayment;
+    const keys: string[] = [];
+    try {
+      provider.createPayment = async input => {
+        keys.push(input.idempotencyKey!);
+        if (keys.length === 1) throw new Error('Simulated transient sandbox failure');
+        return originalCreate.call(provider, input);
+      };
+      await transientTimer.changeDelay(300);
+      await waitFor(retry, 'RECOVERED', transient.id);
+    } finally {
+      provider.createPayment = originalCreate;
+    }
+    assert.equal(keys.length, 2);
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[0], attempt.idempotencyKey);
+    assert.equal(await prisma.recoveryAttempt.count({ where: { caseId: transient.id } }), 1);
+    console.log('PASS transient failure rolled back and retried with one stable key');
+
+    // Switch sandbox off after scheduling to check the execution-time gate.
+    const manualPayment = await prisma.payment.create({ data: { ...data, status: 'FAILED' } });
+    const manual = await prisma.recoveryCase.create({ data: { organizationId, paymentId: manualPayment.id } });
+    await jobs.enqueueEvaluation({
+      caseId: manual.id, organizationId, paymentId: manualPayment.id, correlationId: prefix, createdAt: Date.now(),
     });
-    assert(execution.success);
-    assert.match(execution.gatewayRefId!, /^rzp_test_/);
-    console.log('PASS separate sandbox execution');
+    await waitFor(evaluation, 'SCHEDULED_RETRY', manual.id);
+    const [manualTimer] = await scheduled.getDelayed();
+    assert.equal(manualTimer.data.caseId, manual.id);
+    await prisma.organization.update({ where: { id: organizationId }, data: { sandboxMode: false } });
+    await manualTimer.changeDelay(300);
+    await waitFor(retry, 'READY_FOR_EXECUTION', manual.id);
+    assert.equal(await prisma.recoveryAttempt.count({ where: { caseId: manual.id } }), 0);
+    const held = await prisma.payment.findUniqueOrThrow({ where: { id: manualPayment.id } });
+    assert.equal(held.status, 'FAILED');
+    await prisma.organization.update({ where: { id: organizationId }, data: { sandboxMode: true } });
 
     const secondPayment = await prisma.payment.create({ data: { ...data, status: 'FAILED' } });
     const second = await prisma.recoveryCase.create({ data: { organizationId, paymentId: secondPayment.id } });
@@ -151,7 +244,7 @@ async function main() {
     assert.equal(await scheduled.getDelayedCount(), 1);
     await prisma.customer.update({ where: { id: customer.id }, data: { optedOut: true } });
     const [pending] = await scheduled.getDelayed();
-    await pending.promote();
+    await pending.changeDelay(300);
     await waitFor(retry, 'ESCALATED', second.id);
     const saved = await prisma.recoveryCase.findUniqueOrThrow({ where: { id: second.id } });
     assert.equal(saved.status, 'ESCALATED');
@@ -166,17 +259,17 @@ async function main() {
     await waitFor(cooldown, 'EVALUATION_RE_ENQUEUED', third.id);
     assert(Date.now() >= cooldownEndsAt - 50);
     await waitFor(evaluation, 'STOPPED', third.id);
-    assert.equal(await prisma.recoveryAttempt.count({ where: { organizationId } }), 1);
+    assert.equal(await prisma.recoveryAttempt.count({ where: { organizationId } }), 2);
     assert.equal(completed.filter(c => c.queue === cooldown).length, 1);
-    assert.equal(completed.filter(c => c.queue === evaluation).length, 4);
+    assert.equal(completed.filter(c => c.queue === evaluation).length, 6);
     assert.deepEqual(failed, []);
     const report = await health.getQueuesHealth();
     assert.equal(report.status, 'healthy');
     for (const q of report.queues) assert.equal(q.active + q.waiting + q.delayed + q.failed, 0);
-    console.log('PASS all four queues drained, no failures or duplicate attempts');
-    const audit = await app.get(AuditVerifierService).verifyChain(organizationId);
+    console.log('PASS all four queues drained, no failed jobs or duplicate attempts');
+    const audit = await get('audit-trail/verify');
     assert.equal(audit.valid, true, audit.reason);
-    assert.equal(audit.recordsChecked, 1);
+    assert.equal(audit.recordsChecked, 2);
     console.log('PASS sandbox recovery audit verified');
   } finally {
     await Promise.all(events.map(e => e.close()));

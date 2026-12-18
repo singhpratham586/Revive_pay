@@ -4,7 +4,7 @@ import { GENESIS_HASH } from '../audit.constants';
 import { computeAuditSignatureHash } from '../utils/canonical-json';
 import { AuditQueryDto } from '../dto/audit-query.dto';
 import { PaginatedAuditResponseDto } from '../dto/audit-log-response.dto';
-import { AuditLog } from '@prisma/client';
+import { AuditLog, Prisma } from '@prisma/client';
 
 export interface AppendAuditEntryParams {
   organizationId: string;
@@ -24,11 +24,14 @@ export class AuditLedgerService {
   /**
    * Appends an immutable cryptographic record to the organization's hash chain
    */
-  async appendEntry(params: AppendAuditEntryParams): Promise<AuditLog> {
+  async appendEntry(
+    params: AppendAuditEntryParams,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<AuditLog> {
     const { organizationId, caseId, actor, action, rationale, metadata } = params;
 
     // Load latest audit entry in the organization's chain
-    const prev = await this.prisma.auditLog.findFirst({
+    const prev = await db.auditLog.findFirst({
       where: { organizationId },
       orderBy: [
         { timestamp: 'desc' },
@@ -37,7 +40,8 @@ export class AuditLedgerService {
     });
 
     const previousHash = prev ? prev.signatureHash : GENESIS_HASH;
-    const now = new Date();
+    // Preserve the verifier's chronological ordering for rapid queue completions.
+    const now = new Date(Math.max(Date.now(), (prev?.timestamp?.getTime() ?? 0) + 1));
 
     const signatureHash = computeAuditSignatureHash({
       previousHash,
@@ -49,7 +53,7 @@ export class AuditLedgerService {
       metadata,
     });
 
-    const created = await this.prisma.auditLog.create({
+    const created = await db.auditLog.create({
       data: {
         organizationId,
         caseId: caseId || null,

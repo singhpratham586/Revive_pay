@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditLedgerService } from '../../audit/services/audit-ledger.service';
+import { SandboxPaymentProvider } from '../../payments/providers/sandbox-payment.provider';
 import { ExecutorService } from './executor.service';
 import { IdempotencyService } from './idempotency.service';
 import { PolicyGuardService } from '../../policy-guard/policy-guard.service';
@@ -44,6 +45,9 @@ describe('ExecutorService (Unit Tests)', () => {
     payment: {
       id: 'pay_01',
       subscriptionId: 'sub_01',
+      currency: 'INR',
+      status: PaymentStatus.FAILED,
+      amountInPaise: 249900,
       subscription: {
         customerId: 'cust_01',
       },
@@ -56,6 +60,7 @@ describe('ExecutorService (Unit Tests)', () => {
   beforeEach(async () => {
     attemptsDatabase = new Map();
     providerCallCount = 0;
+    let lastTransaction = Promise.resolve();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -95,7 +100,16 @@ describe('ExecutorService (Unit Tests)', () => {
         {
           provide: PrismaService,
           useValue: {
+            // Model the per-organization PostgreSQL lock for concurrent calls.
+            $transaction(work) {
+              const current = lastTransaction.then(() => work(this));
+              lastTransaction = current.catch(() => undefined);
+              return current;
+            },
+            $queryRaw: jest.fn().mockResolvedValue([{ sandboxMode: true }]),
+            payment: { update: jest.fn() },
             recoveryCase: {
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
               findFirst: jest.fn(async ({ where }) => {
                 if (where.id === mockCaseId && where.organizationId === mockOrgId) {
                   return mockCase;
@@ -144,6 +158,70 @@ describe('ExecutorService (Unit Tests)', () => {
     policyGuardService = module.get<PolicyGuardService>(PolicyGuardService);
     paymentProvider = module.get<PaymentProvider>(PAYMENT_PROVIDER);
     prisma = module.get<PrismaService>(PrismaService);
+  });
+
+  it('does not invoke an unrecognized provider for a scheduled sandbox job', async () => {
+    const result = await service.executeScheduledSandboxRetry({
+      organizationId: mockOrgId, recoveryCaseId: mockCaseId, authorizationToken: mockToken, attemptNumber: 1,
+    });
+    expect(result).toBe('MANUAL');
+    expect(providerCallCount).toBe(0);
+    expect(attemptsDatabase.size).toBe(0);
+  });
+
+  describe('scheduled sandbox retries', () => {
+    const scheduled = {
+      organizationId: mockOrgId, recoveryCaseId: mockCaseId, authorizationToken: mockToken, attemptNumber: 1,
+    };
+    let sandbox: SandboxPaymentProvider;
+    let automatic: ExecutorService;
+
+    beforeEach(() => {
+      sandbox = new SandboxPaymentProvider();
+      jest.spyOn(sandbox, 'createPayment');
+      automatic = new ExecutorService(
+        prisma, policyGuardService, new RecoveryStateMachine(), new AuditLedgerService(prisma), sandbox,
+      );
+    });
+
+    it('checks sandbox mode again under the database lock', async () => {
+      (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([{ sandboxMode: false }]);
+      expect(await automatic.executeScheduledSandboxRetry(scheduled)).toBe('MANUAL');
+      expect(sandbox.createPayment).not.toHaveBeenCalled();
+      expect(prisma.recoveryAttempt.create).not.toHaveBeenCalled();
+    });
+
+    it('skips an attempt if the payment or customer changed before the claim', async () => {
+      (prisma.recoveryCase.updateMany as jest.Mock).mockResolvedValueOnce({ count: 0 });
+      expect(await automatic.executeScheduledSandboxRetry(scheduled)).toBe('STALE');
+      expect(sandbox.createPayment).not.toHaveBeenCalled();
+      expect(prisma.recoveryAttempt.create).not.toHaveBeenCalled();
+    });
+
+    it('uses a single sandbox payment for concurrent deliveries of the same retry', async () => {
+      const results = await Promise.all(Array.from({ length: 5 }, () => automatic.executeScheduledSandboxRetry(scheduled)));
+      expect(results.every(r => typeof r !== 'string' && r.success)).toBe(true);
+      expect(sandbox.createPayment).toHaveBeenCalledTimes(1);
+      expect(attemptsDatabase.size).toBe(1);
+      expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('records a declined payment without settling it or marking it recovered', async () => {
+      (sandbox.createPayment as jest.Mock).mockResolvedValueOnce({
+        success: false, status: PaymentStatus.FAILED, transactionId: 'rzp_test_decline',
+        failureReason: 'Declined', rawPayload: {},
+      });
+      expect(await automatic.executeScheduledSandboxRetry(scheduled)).toMatchObject({
+        success: false, status: RecoveryAttemptStatus.FAILED,
+      });
+      expect(prisma.payment.update).not.toHaveBeenCalled();
+      expect(prisma.recoveryCase.update).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ currentStage: RecoveryStage.ESCALATED }),
+      }));
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'RECOVERY_FAILED' }),
+      });
+    });
   });
 
   it('Req 5-7: Rejects missing, invalid, or expired authorization tokens', async () => {

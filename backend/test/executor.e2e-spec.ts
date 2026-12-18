@@ -88,7 +88,10 @@ describe('Executor & Webhook Pipeline (e2e)', () => {
         refreshSession: {
           create: jest.fn(async ({ data }) => ({ id: `sess_${Date.now()}`, ...data })),
         },
+        $transaction(work) { return work(this); },
+        $queryRaw: jest.fn().mockResolvedValue([{ sandboxMode: true }]),
         recoveryCase: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirst: jest.fn(async ({ where }) => {
             if (where.id === 'case_rec_01' && where.organizationId === mockOrgId) {
               return mockCase;

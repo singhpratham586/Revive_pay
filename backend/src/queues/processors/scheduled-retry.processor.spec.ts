@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ScheduledRetryProcessor } from './scheduled-retry.processor';
+import { ExecutorService } from '../../modules/executor/services/executor.service';
 import { QueueFactory } from '../queue.factory';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PolicyGuardService } from '../../modules/policy-guard/policy-guard.service';
@@ -10,7 +11,7 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
   let processor: ScheduledRetryProcessor;
   let prisma: PrismaService;
   let policyGuardService: PolicyGuardService;
-  let stateMachine: RecoveryStateMachine;
+  const executeScheduledSandboxRetry = jest.fn();
 
   const mockOrgId = 'org_acme_01';
 
@@ -18,17 +19,21 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
     id: 'case_rec_sched_01',
     organizationId: mockOrgId,
     paymentId: 'pay_01',
+    organization: { sandboxMode: true },
     currentStage: RecoveryStage.ACTION_SCHEDULED,
     payment: {
       id: 'pay_01',
+      status: 'FAILED',
       amountInPaise: 249900,
     },
   };
 
   beforeEach(async () => {
+    executeScheduledSandboxRetry.mockReset().mockResolvedValue({ success: true, status: 'SUCCESS', message: 'Recovered' });
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ScheduledRetryProcessor,
+        { provide: ExecutorService, useValue: { executeScheduledSandboxRetry } },
         RecoveryStateMachine,
         {
           provide: QueueFactory,
@@ -64,10 +69,9 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
     processor = module.get<ScheduledRetryProcessor>(ScheduledRetryProcessor);
     prisma = module.get<PrismaService>(PrismaService);
     policyGuardService = module.get<PolicyGuardService>(PolicyGuardService);
-    stateMachine = module.get<RecoveryStateMachine>(RecoveryStateMachine);
   });
 
-  it('Req 15: Revalidates Policy Guard and confirms readiness for Phase 9 Executor', async () => {
+  it('runs an approved sandbox retry with the new authorization and attempt number', async () => {
     const mockJob: any = {
       id: 'retry-org_acme_01-case_rec_sched_01-1',
       data: {
@@ -80,14 +84,45 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
 
     const res = await processor.process(mockJob);
     expect(res.success).toBe(true);
-    expect(res.actionTaken).toBe('READY_FOR_EXECUTION');
+    expect(res.actionTaken).toBe('RECOVERED');
+    expect(executeScheduledSandboxRetry).toHaveBeenCalledWith({
+      recoveryCaseId: mockScheduledCase.id, organizationId: mockOrgId, attemptNumber: 1,
+      authorizationToken: 'revive_auth_token_sample',
+    });
+    expect(JSON.stringify(res)).not.toContain('revive_auth_token_sample');
     expect(policyGuardService.evaluateProposal).toHaveBeenCalled();
   });
+
+  const retry = { data: { caseId: mockScheduledCase.id, organizationId: mockOrgId,
+    attemptNumber: 1, proposedAction: 'DELAYED_RETRY' } } as any;
+
+  it('keeps non-sandbox organizations on manual execution', async () => {
+    (prisma.recoveryCase.findFirst as jest.Mock).mockResolvedValue({
+      ...mockScheduledCase, organization: { sandboxMode: false },
+    });
+    expect((await processor.process(retry)).actionTaken).toBe('READY_FOR_EXECUTION');
+    expect(executeScheduledSandboxRetry).not.toHaveBeenCalled();
+  });
+
+  it('fails closed if approval has no token', async () => {
+    (policyGuardService.evaluateProposal as jest.Mock).mockResolvedValueOnce({ verdict: 'APPROVED' });
+    await expect(processor.process(retry)).rejects.toThrow('Missing retry authorization');
+    expect(executeScheduledSandboxRetry).not.toHaveBeenCalled();
+  });
+
+  it.each([{ proposedAction: 'STOP_RECOVERY' }, { proposedAmountInPaise: 1 }])(
+    'rejects a stale or unrelated proposal %o', async patch => {
+      const result = await processor.process({ data: { ...retry.data, ...patch } } as any);
+      expect(result.actionTaken).toBe('DISCARDED');
+      expect(executeScheduledSandboxRetry).not.toHaveBeenCalled();
+    },
+  );
 
   it('discards the retry if the case is resolved during policy validation', async () => {
     (prisma.recoveryCase.findFirst as jest.Mock)
       .mockResolvedValueOnce(mockScheduledCase).mockResolvedValueOnce(null);
-    const result = await processor.process({ data: { caseId: mockScheduledCase.id, organizationId: mockOrgId } } as any);
+    const result = await processor.process(retry);
+    expect(executeScheduledSandboxRetry).not.toHaveBeenCalled();
     expect(result.actionTaken).toBe('DISCARDED');
     expect(prisma.recoveryCase.updateMany).not.toHaveBeenCalled();
   });
@@ -122,5 +157,6 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
     expect(res.success).toBe(true);
     expect(res.actionTaken).toBe('ESCALATED');
     expect(res.policyBlocked).toBe(true);
+    expect(executeScheduledSandboxRetry).not.toHaveBeenCalled();
   });
 });

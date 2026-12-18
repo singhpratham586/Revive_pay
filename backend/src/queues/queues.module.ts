@@ -8,6 +8,7 @@ import { ScheduledRetryProcessor } from './processors/scheduled-retry.processor'
 import { CooldownTimerProcessor } from './processors/cooldown-timer.processor';
 import { BatchProcessorProcessor } from './processors/batch-processor.processor';
 import { QueuesController } from './queues.controller';
+import { ExecutorModule } from '../modules/executor/executor.module';
 import { AuthModule } from '../modules/auth/auth.module';
 import { RecoveryModule } from '../modules/recovery/recovery.module';
 import { PolicyGuardModule } from '../modules/policy-guard/policy-guard.module';
@@ -19,6 +20,7 @@ import { AIDecisionModule } from '../modules/ai-decision/ai-decision.module';
     RecoveryModule,
     PolicyGuardModule,
     AIDecisionModule,
+    ExecutorModule,
   ],
   controllers: [QueuesController],
   providers: [
