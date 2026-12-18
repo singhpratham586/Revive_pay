@@ -17,7 +17,7 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', ...defaultTheme.fontFamily.sans],
+        sans: ['DM Sans Variable', ...defaultTheme.fontFamily.sans],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -76,7 +76,7 @@ module.exports = {
       },
       borderRadius: {
         '2xl': '1rem',
-        xl: '0.75rem',
+        xl: '1rem',
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

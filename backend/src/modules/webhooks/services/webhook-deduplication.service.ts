@@ -34,7 +34,7 @@ export class WebhookDeduplicationService {
 
     if (existing) {
       this.logger.log(
-        `[WebhookDeduplication] Duplicate webhook event received: Provider '${provider}', Event ID '${eventId}'. Skipping execution.`,
+        `[WebhookDeduplication] Duplicate webhook event received: Provider '${provider}', Event ID '${eventId}'.`,
       );
       return { isDuplicate: true, event: existing };
     }

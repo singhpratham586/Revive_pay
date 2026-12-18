@@ -4,9 +4,10 @@ import { QueueFactory } from '../queue.factory';
 import { SCHEDULED_RETRY_QUEUE } from '../queue.constants';
 import { ScheduledRetryJobPayload, JobExecutionResult } from '../queue.types';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { ExecutorService } from '../../modules/executor/services/executor.service';
 import { PolicyGuardService } from '../../modules/policy-guard/policy-guard.service';
 import { RecoveryStateMachine } from '../../modules/recovery/state-machine/recovery-state-machine.service';
-import { RecoveryStage, PolicyVerdict } from '@prisma/client';
+import { PaymentStatus, RecoveryStage, PolicyVerdict } from '@prisma/client';
 
 @Injectable()
 export class ScheduledRetryProcessor implements OnModuleInit {
@@ -17,6 +18,7 @@ export class ScheduledRetryProcessor implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly policyGuardService: PolicyGuardService,
     private readonly stateMachine: RecoveryStateMachine,
+    private readonly executor: ExecutorService,
   ) {}
 
   onModuleInit() {
@@ -55,32 +57,29 @@ export class ScheduledRetryProcessor implements OnModuleInit {
       };
     }
 
-    // If case was already recovered, stopped, or escalated while waiting in Redis
-    if (
-      recoveryCase.currentStage === RecoveryStage.RECOVERED ||
-      recoveryCase.currentStage === RecoveryStage.ESCALATED ||
-      recoveryCase.currentStage === RecoveryStage.STOPPED
-    ) {
-      this.logger.log(
-        `[ScheduledRetry] Stale job: Case '${caseId}' is in terminal stage '${recoveryCase.currentStage}'. Discarding.`,
-      );
-      return {
-        success: true,
-        caseId,
-        actionTaken: 'DISCARDED',
-        detail: `Stale job: Case is already ${recoveryCase.currentStage}`,
-        timestamp: new Date().toISOString(),
-        isStaleDiscarded: true,
-      };
+    const stale = (): JobExecutionResult => ({
+      success: true, caseId, actionTaken: 'DISCARDED', isStaleDiscarded: true,
+      detail: 'Payment or case has already advanced', timestamp: new Date().toISOString(),
+    });
+    if (recoveryCase.payment?.status !== PaymentStatus.FAILED) return stale();
+    // A short timer can fire between enqueue and the scheduler's database update.
+    if (recoveryCase.currentStage === RecoveryStage.COMPLIANCE_CHECK) {
+      throw new Error('Waiting for the scheduled case transition');
+    }
+    if (recoveryCase.currentStage !== RecoveryStage.ACTION_SCHEDULED) return stale();
+
+    if (!['IMMEDIATE_RETRY', 'DELAYED_RETRY'].includes(proposedAction)) return stale();
+    if (proposedAmountInPaise != null && proposedAmountInPaise !== recoveryCase.payment.amountInPaise) {
+      return stale();
     }
 
-    // 2. CRITICAL: Revalidate Policy Guard before allowing progression toward executor
+    // Always authorize the current payment amount at execution time.
     const revalidation = await this.policyGuardService.evaluateProposal(
       organizationId,
       {
         recoveryCaseId: caseId,
         proposedAction,
-        proposedAmountInPaise: proposedAmountInPaise ?? recoveryCase.payment?.amountInPaise,
+        proposedAmountInPaise: recoveryCase.payment.amountInPaise,
       },
     );
 
@@ -89,21 +88,19 @@ export class ScheduledRetryProcessor implements OnModuleInit {
         `[ScheduledRetry] Revalidation BLOCKED for Case '${caseId}' by rules: [${revalidation.blockedRules.join(', ')}]`,
       );
 
-      // Transition to ESCALATED
-      const transEsc = this.stateMachine.validateTransition(
-        recoveryCase.currentStage,
-        RecoveryStage.ESCALATED,
+      const transition = this.stateMachine.assertValidTransition(
+        recoveryCase.currentStage, RecoveryStage.ESCALATED,
       );
-      if (transEsc.allowed) {
-        await this.prisma.recoveryCase.update({
-          where: { id: caseId },
-          data: {
-            currentStage: RecoveryStage.ESCALATED,
-            outcome: RecoveryStage.ESCALATED,
-            resolvedAt: new Date(),
-          },
-        });
-      }
+      const { count } = await this.prisma.recoveryCase.updateMany({
+        where: { id: caseId, organizationId, currentStage: RecoveryStage.ACTION_SCHEDULED },
+        data: {
+          currentStage: RecoveryStage.ESCALATED,
+          status: transition.correspondingStatus,
+          outcome: RecoveryStage.ESCALATED,
+          resolvedAt: new Date(),
+        },
+      });
+      if (!count) return stale();
 
       return {
         success: true,
@@ -115,16 +112,36 @@ export class ScheduledRetryProcessor implements OnModuleInit {
       };
     }
 
-    // 3. Prepare execution readiness (Phase 9 Executor will consume authorization token)
-    this.logger.log(
-      `[ScheduledRetry] Revalidation APPROVED for Case '${caseId}'. Ready for Phase 9 Executor dispatch. (0 live financial debits executed in Phase 8).`,
-    );
+    // A success webhook or another operator may have resolved the case during validation.
+    const scheduled = await this.prisma.recoveryCase.findFirst({
+      where: {
+        id: caseId, organizationId, currentStage: RecoveryStage.ACTION_SCHEDULED,
+        payment: { status: PaymentStatus.FAILED, amountInPaise: recoveryCase.payment.amountInPaise },
+      },
+      select: { organization: { select: { sandboxMode: true } } },
+    });
+    if (!scheduled) return stale();
+    if (scheduled.organization.sandboxMode === true) {
+      if (!revalidation.authorizationToken) throw new Error('Missing retry authorization');
+      const execution = await this.executor.executeScheduledSandboxRetry({
+        organizationId, recoveryCaseId: caseId, attemptNumber: job.data.attemptNumber,
+        authorizationToken: revalidation.authorizationToken,
+      });
+      if (execution === 'STALE') return stale();
+      if (execution !== 'MANUAL') {
+        return {
+          success: execution.success, caseId,
+          actionTaken: execution.success ? 'RECOVERED' : execution.status === 'FAILED' ? 'ESCALATED' : 'VERIFYING',
+          detail: execution.message, timestamp: new Date().toISOString(),
+        };
+      }
+    }
 
     return {
       success: true,
       caseId,
       actionTaken: 'READY_FOR_EXECUTION',
-      detail: `Revalidation APPROVED. Token: ${revalidation.authorizationToken?.slice(0, 24)}... Ready for Phase 9 Executor.`,
+      detail: 'Policy revalidated. Awaiting explicit execution.',
       timestamp: new Date().toISOString(),
     };
   }

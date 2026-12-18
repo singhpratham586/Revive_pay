@@ -1,312 +1,189 @@
 import {
-  Injectable,
-  Inject,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  ConflictException,
-  Logger,
+  Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException, ConflictException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { PaymentStatus, RecoveryStage, RecoveryAttemptStatus, RecoveryAttempt } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import { PolicyGuardService } from '../../policy-guard/policy-guard.service';
+import { AuthorizationPayload } from '../../policy-guard/types/policy-guard.types';
 import { RecoveryStateMachine } from '../../recovery/state-machine/recovery-state-machine.service';
-import { IdempotencyService } from './idempotency.service';
-import {
-  PAYMENT_PROVIDER,
-  PaymentProvider,
-} from '../../payments/interfaces/payment-provider.interface';
-import {
-  ExecuteRecoveryRequest,
-  ExecutionResult,
-} from '../interfaces/payment-executor.interface';
-import {
-  PaymentStatus,
-  RecoveryStage,
-  RecoveryAttemptStatus,
-  RecoveryAttempt,
-} from '@prisma/client';
-import * as crypto from 'crypto';
+import { PAYMENT_PROVIDER, PaymentProvider } from '../../payments/interfaces/payment-provider.interface';
+import { SandboxPaymentProvider } from '../../payments/providers/sandbox-payment.provider';
+import { ExecuteRecoveryRequest, ExecutionResult } from '../interfaces/payment-executor.interface';
+import { AuditLedgerService } from '../../audit/services/audit-ledger.service';
+
+type ScheduledRequest = Pick<ExecuteRecoveryRequest, 'organizationId' | 'recoveryCaseId' | 'authorizationToken'> & {
+  attemptNumber: number;
+};
 
 @Injectable()
 export class ExecutorService {
-  private readonly logger = new Logger(ExecutorService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly policyGuardService: PolicyGuardService,
     private readonly stateMachine: RecoveryStateMachine,
-    private readonly idempotencyService: IdempotencyService,
-    @Inject(PAYMENT_PROVIDER)
-    private readonly paymentProvider: PaymentProvider,
+    private readonly auditLedger: AuditLedgerService,
+    @Inject(PAYMENT_PROVIDER) private readonly paymentProvider: PaymentProvider,
   ) {}
 
-  /**
-   * Idempotently executes an authorized payment recovery operation against Sandbox Provider
-   */
+  // The HTTP controller cannot opt into the automatic path or choose its key.
+  async executeScheduledSandboxRetry(request: ScheduledRequest): Promise<ExecutionResult | 'MANUAL' | 'STALE'> {
+    if (this.paymentProvider.constructor !== SandboxPaymentProvider) return 'MANUAL';
+    const { organizationId, recoveryCaseId, attemptNumber } = request;
+    if (!Number.isSafeInteger(attemptNumber) || attemptNumber < 1) return 'STALE';
+    const digest = createHash('sha256')
+      .update(JSON.stringify([organizationId, recoveryCaseId, attemptNumber])).digest('hex');
+    return this.execute({ ...request, idempotencyKey: 'sandbox-retry-' + digest }, true);
+  }
+
   async executeRecovery(request: ExecuteRecoveryRequest): Promise<ExecutionResult> {
-    const { organizationId, recoveryCaseId, authorizationToken, idempotencyKey } = request;
+    const result = await this.execute(request, false);
+    if (typeof result === 'string') throw new ConflictException('Recovery is no longer scheduled.');
+    return result;
+  }
 
-    // 1. HARD SECURITY BARRIER: Verify Policy Guard Authorization Token
-    const authPayload = this.policyGuardService.verifyAuthorizationToken(authorizationToken);
-
-    if (!authPayload) {
-      this.logger.warn(`[Executor] Rejected execution: Invalid, tampered, or expired authorization token.`);
-      throw new ForbiddenException(
-        'Invalid, tampered, or expired Policy Guard authorization token. Financial execution strictly rejected.',
-      );
-    }
-
-    // Verify tenant and case binding
-    if (authPayload.organizationId !== organizationId) {
-      this.logger.warn(`[Executor] Cross-tenant execution attempt rejected.`);
+  private authorize(request: ExecuteRecoveryRequest): AuthorizationPayload {
+    const token = this.policyGuardService.verifyAuthorizationToken(request.authorizationToken);
+    if (!token) throw new ForbiddenException('Invalid, tampered, or expired Policy Guard authorization token.');
+    if (token.organizationId !== request.organizationId) {
       throw new ForbiddenException('Cross-tenant authorization token mismatch.');
     }
-
-    if (authPayload.recoveryCaseId !== recoveryCaseId) {
-      this.logger.warn(`[Executor] Token bound to case '${authPayload.recoveryCaseId}', not '${recoveryCaseId}'.`);
+    if (token.recoveryCaseId !== request.recoveryCaseId) {
       throw new BadRequestException('Authorization token is not bound to this recovery case.');
     }
+    return token;
+  }
 
-    // 2. Load recovery case with customer and subscription
-    const recoveryCase = await this.prisma.recoveryCase.findFirst({
-      where: { id: recoveryCaseId, organizationId },
-      include: {
-        payment: {
-          include: {
-            subscription: {
-              include: { customer: true },
-            },
-          },
-        },
-      },
-    });
+  private async execute(request: ExecuteRecoveryRequest, automatic: boolean): Promise<ExecutionResult | 'MANUAL' | 'STALE'> {
+    const { organizationId, recoveryCaseId, idempotencyKey } = request;
+    const token = this.authorize(request);
+    if (automatic && !['DELAYED_RETRY', 'IMMEDIATE_RETRY'].includes(token.proposedAction)) return 'STALE';
 
-    if (!recoveryCase) {
-      throw new NotFoundException(`RecoveryCase '${recoveryCaseId}' not found in your organization.`);
-    }
-
-    // Check terminal stage
-    if (
-      recoveryCase.currentStage === RecoveryStage.RECOVERED ||
-      recoveryCase.currentStage === RecoveryStage.STOPPED
-    ) {
-      throw new ConflictException(`Case is already in terminal stage '${recoveryCase.currentStage}'`);
-    }
-
-    // 3. ATOMIC IDEMPOTENCY RESERVATION IN DATABASE (Ensures exactly 1 execution under high concurrency)
-    let attempt: RecoveryAttempt;
     try {
-      attempt = await this.prisma.recoveryAttempt.create({
-        data: {
-          organizationId,
-          caseId: recoveryCase.id,
-          idempotencyKey,
-          attemptNumber: request.attemptNumber || 1,
-          channel: request.channel || authPayload.proposedAction,
-          status: RecoveryAttemptStatus.PENDING,
-        },
-      });
-    } catch (err: any) {
-      // Unique constraint violation on idempotencyKey: another thread or previous run exists!
-      let existing = await this.prisma.recoveryAttempt.findUnique({
-        where: { idempotencyKey },
-      });
+      return await this.prisma.$transaction(async tx => {
+        // Serialize sandbox simulations per organization. A mode switch cannot race
+        // this check, and concurrent completions append to the audit chain in order.
+        const [org] = await tx.$queryRaw<Array<{ sandboxMode: boolean }>>`
+          SELECT "sandboxMode" FROM "Organization" WHERE id = ${organizationId} FOR UPDATE
+        `;
+        if (automatic && org?.sandboxMode !== true) return 'MANUAL';
 
-      if (existing) {
-        if (existing.organizationId !== organizationId) {
-          throw new ForbiddenException('Idempotency key belongs to another organization.');
-        }
+        const existing = await tx.recoveryAttempt.findUnique({ where: { idempotencyKey } });
+        if (existing) return this.duplicate(existing, token);
+        const current = await tx.recoveryCase.findFirst({
+          where: { id: recoveryCaseId, organizationId },
+          include: { payment: { include: { subscription: { select: { customerId: true } } } } },
+        });
+        if (!current) throw new NotFoundException('Recovery case not found in your organization.');
+        if (current.currentStage !== RecoveryStage.ACTION_SCHEDULED) return 'STALE';
 
-        // If the winner is currently in flight, wait briefly for resolution
-        if (existing.status === RecoveryAttemptStatus.PENDING) {
-          for (let i = 0; i < 15; i++) {
-            await new Promise((r) => setTimeout(r, 20));
-            const recheck = await this.prisma.recoveryAttempt.findUnique({
-              where: { idempotencyKey },
-            });
-            if (recheck && recheck.status !== RecoveryAttemptStatus.PENDING) {
-              existing = recheck;
-              break;
-            }
-          }
-        }
-
-        this.logger.log(
-          `[Executor] Idempotent hit: returning existing result for key '${idempotencyKey}' without re-calling provider. (0 duplicate debits guaranteed).`,
-        );
-
-        return {
-          success: existing.status === RecoveryAttemptStatus.SUCCESS,
-          attemptId: existing.id,
-          caseId: recoveryCase.id,
-          status: existing.status,
-          gatewayRefId: existing.gatewayRefId,
-          recoveredAmountInPaise:
-            existing.status === RecoveryAttemptStatus.SUCCESS ? authPayload.amountInPaise : 0,
-          isDuplicate: true,
-          message: `Idempotent request: returning existing execution result (${existing.status})`,
-          completedAt: existing.completedAt || existing.createdAt,
-        };
-      }
-      throw err;
-    }
-
-    // 4. Advance State Machine to ACTION_EXECUTING
-    if (
-      recoveryCase.currentStage === RecoveryStage.ACTION_SCHEDULED ||
-      recoveryCase.currentStage === RecoveryStage.COMPLIANCE_CHECK
-    ) {
-      const transExec = this.stateMachine.validateTransition(
-        recoveryCase.currentStage,
-        RecoveryStage.ACTION_EXECUTING,
-      );
-      if (transExec.allowed) {
-        await this.prisma.recoveryCase.update({
-          where: { id: recoveryCaseId },
+        const { payment } = current;
+        const transition = this.stateMachine.assertValidTransition(current.currentStage, RecoveryStage.ACTION_EXECUTING);
+        const claim = await tx.recoveryCase.updateMany({
+          where: {
+            id: recoveryCaseId, organizationId, currentStage: RecoveryStage.ACTION_SCHEDULED,
+            payment: automatic ? {
+              organizationId, status: PaymentStatus.FAILED, amountInPaise: token.amountInPaise,
+              subscription: { organizationId, customer: { organizationId, optedOut: false } },
+            } : { organizationId, status: { not: PaymentStatus.SUCCESS } },
+          },
           data: {
-            currentStage: RecoveryStage.ACTION_EXECUTING,
+            currentStage: RecoveryStage.ACTION_EXECUTING, status: transition.correspondingStatus,
             actionExecutedAt: new Date(),
           },
         });
-      }
-    }
+        if (!claim.count) return 'STALE';
+        const attempt = await tx.recoveryAttempt.create({
+          data: {
+            organizationId, caseId: recoveryCaseId, idempotencyKey,
+            attemptNumber: request.attemptNumber ?? 1,
+            channel: request.channel ?? token.proposedAction,
+            status: RecoveryAttemptStatus.PENDING,
+          },
+        });
 
-    // 5. Single Race Winner Executes Sandbox Payment Provider Operation (No live money moved)
-    this.logger.log(
-      `[Executor] Invoking Sandbox Payment Provider for Case '${recoveryCaseId}' with amount ${authPayload.amountInPaise} paise...`,
-    );
-
-    const providerResult = await this.paymentProvider.createPayment({
-      amountInPaise: authPayload.amountInPaise,
-      currency: 'INR',
-      subscriptionId: recoveryCase.payment.subscriptionId,
-      customerId: recoveryCase.payment.subscription.customerId,
-      idempotencyKey,
-    });
-
-    const now = new Date();
-
-    // 6. Map Result & Atomically Update RecoveryAttempt
-    let attemptStatus: RecoveryAttemptStatus = RecoveryAttemptStatus.FAILED;
-    if (providerResult.status === PaymentStatus.SUCCESS) {
-      attemptStatus = RecoveryAttemptStatus.SUCCESS;
-    } else if (providerResult.status === PaymentStatus.PENDING) {
-      attemptStatus = RecoveryAttemptStatus.PENDING;
-    }
-
-    const updatedAttempt = await this.prisma.recoveryAttempt.update({
-      where: { id: attempt.id },
-      data: {
-        status: attemptStatus,
-        gatewayRefId: providerResult.transactionId,
-        completedAt: now,
-      },
-    });
-
-    // 7. Update RecoveryCase & State Machine
-    if (attemptStatus === RecoveryAttemptStatus.SUCCESS) {
-      await this.prisma.recoveryCase.update({
-        where: { id: recoveryCaseId },
-        data: {
-          currentStage: RecoveryStage.RECOVERED,
-          status: 'RECOVERED' as any,
-          outcome: RecoveryStage.RECOVERED,
-          recoveredAmountInPaise: authPayload.amountInPaise,
-          verifiedAt: now,
-          resolvedAt: now,
-        },
-      });
-
-      // Write Audit Log
-      await this.createAuditLog(
-        organizationId,
-        recoveryCaseId,
-        'RECOVERY_SUCCEEDED',
-        `Recovery executed successfully via Sandbox Provider. Amount ₹${(authPayload.amountInPaise / 100).toFixed(2)} recovered.`,
-        {
-          attemptId: updatedAttempt.id,
+        // The configured provider simulates locally. A thrown error rolls back
+        // the claim, attempt and audit entry so BullMQ can retry the same job.
+        const result = await this.paymentProvider.createPayment({
+          amountInPaise: token.amountInPaise,
+          currency: payment.currency,
+          subscriptionId: payment.subscriptionId,
+          customerId: payment.subscription.customerId,
           idempotencyKey,
-          transactionId: providerResult.transactionId,
-          amountInPaise: authPayload.amountInPaise,
-        },
-      );
-    } else if (attemptStatus === RecoveryAttemptStatus.FAILED) {
-      await this.prisma.recoveryCase.update({
-        where: { id: recoveryCaseId },
-        data: {
-          currentStage: RecoveryStage.ESCALATED,
-          status: 'ESCALATED' as any,
-          outcome: RecoveryStage.ESCALATED,
-          resolvedAt: now,
-        },
+        });
+        const now = new Date();
+        const success = result.status === PaymentStatus.SUCCESS;
+        const pending = result.status === PaymentStatus.PENDING;
+        const status = success ? RecoveryAttemptStatus.SUCCESS :
+          pending ? RecoveryAttemptStatus.PENDING : RecoveryAttemptStatus.FAILED;
+        await tx.recoveryAttempt.update({
+          where: { id: attempt.id },
+          data: { status, gatewayRefId: result.transactionId, completedAt: pending ? null : now },
+        });
+
+        if (success || pending) {
+          this.stateMachine.assertValidTransition(RecoveryStage.ACTION_EXECUTING, RecoveryStage.VERIFYING);
+          await tx.recoveryCase.update({
+            where: { id: recoveryCaseId }, data: { currentStage: RecoveryStage.VERIFYING },
+          });
+        }
+        if (success) {
+          await tx.payment.update({
+            where: { id: payment.id, organizationId },
+            data: {
+              status: PaymentStatus.SUCCESS, gatewayErrorCode: null, failureReason: null,
+              rawPayload: result.rawPayload,
+            },
+          });
+        }
+        if (!pending) {
+          const target = success ? RecoveryStage.RECOVERED : RecoveryStage.ESCALATED;
+          const terminal = this.stateMachine.assertValidTransition(
+            success ? RecoveryStage.VERIFYING : RecoveryStage.ACTION_EXECUTING, target,
+          );
+          await tx.recoveryCase.update({
+            where: { id: recoveryCaseId },
+            data: {
+              currentStage: target, status: terminal.correspondingStatus, outcome: target, resolvedAt: now,
+              ...(success ? { recoveredAmountInPaise: token.amountInPaise, verifiedAt: now } : {}),
+            },
+          });
+          await this.auditLedger.appendEntry({
+            organizationId, caseId: recoveryCaseId, actor: 'SYSTEM_EXECUTOR',
+            action: success ? 'RECOVERY_SUCCEEDED' : 'RECOVERY_FAILED',
+            rationale: success ? 'Sandbox payment recovered.' : result.failureReason || 'Sandbox payment declined.',
+            metadata: {
+              attemptId: attempt.id, idempotencyKey, transactionId: result.transactionId,
+              amountInPaise: token.amountInPaise, automatic, decisionId: token.decisionId,
+              ...(result.gatewayErrorCode ? { gatewayErrorCode: result.gatewayErrorCode } : {}),
+            },
+          }, tx);
+        }
+        return {
+          success, attemptId: attempt.id, caseId: recoveryCaseId, status,
+          gatewayRefId: result.transactionId, recoveredAmountInPaise: success ? token.amountInPaise : 0,
+          isDuplicate: false, message: 'Sandbox payment ' + status.toLowerCase(), completedAt: now,
+        };
       });
-
-      await this.createAuditLog(
-        organizationId,
-        recoveryCaseId,
-        'RECOVERY_FAILED',
-        `Recovery attempt declined by sandbox gateway: ${providerResult.failureReason || 'Declined'}`,
-        {
-          attemptId: updatedAttempt.id,
-          idempotencyKey,
-          gatewayErrorCode: providerResult.gatewayErrorCode,
-        },
-      );
+    } catch (error) {
+      // Resolve a concurrent unique-key collision only after the transaction rolls back.
+      if (error?.code !== 'P2002') throw error;
+      const prior = await this.prisma.recoveryAttempt.findUnique({ where: { idempotencyKey } });
+      if (!prior) throw error;
+      return this.duplicate(prior, token);
     }
-
-    return {
-      success: attemptStatus === RecoveryAttemptStatus.SUCCESS,
-      attemptId: updatedAttempt.id,
-      caseId: recoveryCase.id,
-      status: attemptStatus,
-      gatewayRefId: providerResult.transactionId,
-      recoveredAmountInPaise:
-        attemptStatus === RecoveryAttemptStatus.SUCCESS ? authPayload.amountInPaise : 0,
-      isDuplicate: false,
-      message:
-        attemptStatus === RecoveryAttemptStatus.SUCCESS
-          ? 'Recovery executed successfully via Sandbox Provider'
-          : `Recovery execution failed: ${providerResult.failureReason || 'Declined'}`,
-      completedAt: now,
-    };
   }
 
-  /**
-   * Helper to write cryptographic hash-chain ready audit logs
-   */
-  private async createAuditLog(
-    organizationId: string,
-    caseId: string,
-    action: string,
-    rationale: string,
-    metadata: Record<string, any>,
-  ) {
-    try {
-      const prev = await this.prisma.auditLog.findFirst({
-        where: { organizationId },
-        orderBy: { timestamp: 'desc' },
-      });
-
-      const previousHash = prev?.signatureHash || 'GENESIS_REVIVEPAY_ROOT_HASH';
-      const signatureHash = crypto
-        .createHash('sha256')
-        .update(`${previousHash}|${organizationId}|${caseId}|${action}|SYSTEM_EXECUTOR|${JSON.stringify(metadata)}`)
-        .digest('hex');
-
-      await this.prisma.auditLog.create({
-        data: {
-          organizationId,
-          caseId,
-          actor: 'SYSTEM_EXECUTOR',
-          action,
-          rationale,
-          metadata,
-          previousHash,
-          signatureHash,
-        },
-      });
-    } catch (err: any) {
-      this.logger.warn(`Failed to write AuditLog: ${err.message}`);
+  private duplicate(existing: RecoveryAttempt, token: AuthorizationPayload): ExecutionResult {
+    if (existing.organizationId !== token.organizationId || existing.caseId !== token.recoveryCaseId) {
+      throw new ForbiddenException('Idempotency key belongs to a different recovery.');
     }
+    const success = existing.status === RecoveryAttemptStatus.SUCCESS;
+    return {
+      success, attemptId: existing.id, caseId: existing.caseId, status: existing.status,
+      gatewayRefId: existing.gatewayRefId, recoveredAmountInPaise: success ? token.amountInPaise : 0,
+      isDuplicate: true, message: 'Returning the existing recovery attempt.',
+      completedAt: existing.completedAt || existing.createdAt,
+    };
   }
 }

@@ -11,7 +11,8 @@ import { AIDecisionService } from '../../modules/ai-decision/ai-decision.service
 import { PolicyGuardService } from '../../modules/policy-guard/policy-guard.service';
 import { RecoveryStateMachine } from '../../modules/recovery/state-machine/recovery-state-machine.service';
 import { RetrySchedulerService } from '../services/retry-scheduler.service';
-import { RecoveryStage, PolicyVerdict } from '@prisma/client';
+import { RecommendedRecoveryAction } from '../../modules/ai-decision/types/ai-decision.types';
+import { PaymentStatus, RecoveryStage, PolicyVerdict } from '@prisma/client';
 
 @Injectable()
 export class RecoveryEvaluationProcessor implements OnModuleInit {
@@ -66,56 +67,32 @@ export class RecoveryEvaluationProcessor implements OnModuleInit {
       };
     }
 
-    // Check terminal states
-    if (
-      recoveryCase.currentStage === RecoveryStage.RECOVERED ||
-      recoveryCase.currentStage === RecoveryStage.ESCALATED ||
-      recoveryCase.currentStage === RecoveryStage.STOPPED
-    ) {
-      this.logger.log(
-        `[RecoveryEvaluation] Case '${caseId}' is in terminal stage '${recoveryCase.currentStage}'. Discarding job.`,
-      );
-      return {
-        success: true,
-        caseId,
-        actionTaken: 'DISCARDED',
-        detail: `Case already in terminal stage ${recoveryCase.currentStage}`,
-        timestamp: new Date().toISOString(),
-        isStaleDiscarded: true,
-      };
-    }
-
-    // 2. Advance state machine to DIAGNOSING -> DECIDING if in DETECTED
-    if (recoveryCase.currentStage === RecoveryStage.DETECTED) {
-      const transDiag = this.stateMachine.validateTransition(
-        RecoveryStage.DETECTED,
-        RecoveryStage.DIAGNOSING,
-      );
-      if (transDiag.allowed) {
-        await this.prisma.recoveryCase.update({
-          where: { id: caseId },
-          data: {
-            currentStage: RecoveryStage.DIAGNOSING,
-            diagnosedAt: new Date(),
-          },
-        });
-      }
-    }
-
-    // Advance to DECIDING
-    const transDecide = this.stateMachine.validateTransition(
-      RecoveryStage.DIAGNOSING,
-      RecoveryStage.DECIDING,
-    );
-    if (transDecide.allowed) {
-      await this.prisma.recoveryCase.update({
-        where: { id: caseId },
+    // A retry can resume an interrupted evaluation, but must never rewind
+    // a scheduled, executing, verified or resolved case.
+    let stage = recoveryCase.currentStage;
+    const stale = (): JobExecutionResult => ({
+      success: true, caseId, actionTaken: 'DISCARDED', isStaleDiscarded: true,
+      detail: 'Case has already advanced', timestamp: new Date().toISOString(),
+    });
+    if (recoveryCase.payment?.status === PaymentStatus.SUCCESS) return stale();
+    const advance = async (next: RecoveryStage) => {
+      const transition = this.stateMachine.assertValidTransition(stage, next);
+      const { count } = await this.prisma.recoveryCase.updateMany({
+        where: { id: caseId, organizationId, currentStage: stage },
         data: {
-          currentStage: RecoveryStage.DECIDING,
-          decidedAt: new Date(),
+          currentStage: next,
+          status: transition.correspondingStatus,
+          ...this.stateMachine.getTimestampFieldForStage(next),
+          ...(transition.isTerminal ? { outcome: next } : {}),
         },
       });
-    }
+      if (count === 0) return false;
+      stage = next;
+      return true;
+    };
+    if (stage === RecoveryStage.DETECTED && !(await advance(RecoveryStage.DIAGNOSING))) return stale();
+    if (stage === RecoveryStage.DIAGNOSING && !(await advance(RecoveryStage.DECIDING))) return stale();
+    if (stage !== RecoveryStage.DECIDING && stage !== RecoveryStage.COMPLIANCE_CHECK) return stale();
 
     // 3. Execute AI Diagnosis / Deterministic Fallback (AI Quota Protected)
     const aiDecision = await this.aiDecisionService.analyzeCase(
@@ -126,16 +103,8 @@ export class RecoveryEvaluationProcessor implements OnModuleInit {
       },
     );
 
-    // 4. Advance to COMPLIANCE_CHECK
-    const transComp = this.stateMachine.validateTransition(
-      RecoveryStage.DECIDING,
-      RecoveryStage.COMPLIANCE_CHECK,
-    );
-    if (transComp.allowed) {
-      await this.prisma.recoveryCase.update({
-        where: { id: caseId },
-        data: { currentStage: RecoveryStage.COMPLIANCE_CHECK },
-      });
+    if (stage === RecoveryStage.DECIDING && !(await advance(RecoveryStage.COMPLIANCE_CHECK))) {
+      return stale();
     }
 
     // 5. Deterministic Policy Guard Evaluation
@@ -150,7 +119,10 @@ export class RecoveryEvaluationProcessor implements OnModuleInit {
     );
 
     // 6. State Progression based on Policy Guard Verdict
-    if (policyDecision.verdict === PolicyVerdict.APPROVED) {
+    const action = aiDecision.data.recommendedAction;
+    const retryable = action === RecommendedRecoveryAction.IMMEDIATE_RETRY ||
+      action === RecommendedRecoveryAction.DELAYED_RETRY;
+    if (retryable && policyDecision.verdict === PolicyVerdict.APPROVED) {
       // Schedule delayed retry
       await this.retryScheduler.scheduleRetry(
         {
@@ -161,23 +133,12 @@ export class RecoveryEvaluationProcessor implements OnModuleInit {
           attemptNumber: 1,
           proposedAction: aiDecision.data.recommendedAction,
           proposedAmountInPaise: recoveryCase.payment?.amountInPaise,
-          scheduledFor: Date.now() + 15000,
           decisionId: policyDecision.decisionId,
         },
         aiDecision.data.optimalRetryWindow,
       );
 
-      // Advance to ACTION_SCHEDULED
-      const transSched = this.stateMachine.validateTransition(
-        RecoveryStage.COMPLIANCE_CHECK,
-        RecoveryStage.ACTION_SCHEDULED,
-      );
-      if (transSched.allowed) {
-        await this.prisma.recoveryCase.update({
-          where: { id: caseId },
-          data: { currentStage: RecoveryStage.ACTION_SCHEDULED },
-        });
-      }
+      if (!(await advance(RecoveryStage.ACTION_SCHEDULED))) return stale();
 
       return {
         success: true,
@@ -186,31 +147,20 @@ export class RecoveryEvaluationProcessor implements OnModuleInit {
         detail: `Policy APPROVED. Retry scheduled for action ${aiDecision.data.recommendedAction}`,
         timestamp: new Date().toISOString(),
       };
-    } else {
-      // Policy BLOCKED -> Escalate Case
-      const transEsc = this.stateMachine.validateTransition(
-        RecoveryStage.COMPLIANCE_CHECK,
-        RecoveryStage.ESCALATED,
-      );
-      if (transEsc.allowed) {
-        await this.prisma.recoveryCase.update({
-          where: { id: caseId },
-          data: {
-            currentStage: RecoveryStage.ESCALATED,
-            outcome: RecoveryStage.ESCALATED,
-            resolvedAt: new Date(),
-          },
-        });
-      }
-
-      return {
-        success: true,
-        caseId,
-        actionTaken: 'ESCALATED',
-        detail: `Policy BLOCKED by rules: [${policyDecision.blockedRules.join(', ')}]. Case escalated.`,
-        timestamp: new Date().toISOString(),
-        policyBlocked: true,
-      };
     }
+
+    const target = action === RecommendedRecoveryAction.STOP_RECOVERY
+      ? RecoveryStage.STOPPED : RecoveryStage.ESCALATED;
+    if (!(await advance(target))) return stale();
+    return {
+      success: true,
+      caseId,
+      actionTaken: target,
+      detail: policyDecision.verdict === PolicyVerdict.BLOCKED
+        ? 'Blocked by ' + policyDecision.blockedRules.join(', ')
+        : 'No payment retry for ' + action,
+      timestamp: new Date().toISOString(),
+      policyBlocked: policyDecision.verdict === PolicyVerdict.BLOCKED,
+    };
   }
 }

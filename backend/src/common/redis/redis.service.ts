@@ -6,11 +6,14 @@ import Redis from 'ioredis';
 export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
+  private pendingPing?: Promise<boolean>;
 
   constructor(private readonly configService: ConfigService) {
-    const redisUrl = this.configService.get<string>('REDIS_URL', 'redis://localhost:6379');
+    const redisUrl = this.configService.get<string>('REDIS_URL', 'redis://127.0.0.1:6379');
     try {
       this.client = new Redis(redisUrl, {
+        connectTimeout: 3000,
+        commandTimeout: 3000,
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
         retryStrategy: () => null, // Do not spam retries if offline
@@ -24,7 +27,14 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
-  async ping(): Promise<boolean> {
+  ping(): Promise<boolean> {
+    // Concurrent health requests must share the lazy connection handshake.
+    return this.pendingPing ??= this.checkConnection().finally(() => {
+      this.pendingPing = undefined;
+    });
+  }
+
+  private async checkConnection(): Promise<boolean> {
     if (!this.client) return false;
     try {
       if (this.client.status !== 'ready' && this.client.status !== 'connecting') {

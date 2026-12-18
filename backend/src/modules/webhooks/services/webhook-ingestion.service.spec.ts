@@ -5,7 +5,7 @@ import { WebhookDeduplicationService } from './webhook-deduplication.service';
 import { RecoveryQueueService } from '../../../queues/services/recovery-queue.service';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
-import { UnauthorizedException } from '@nestjs/common';
+import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { PaymentStatus, RecoveryStage } from '@prisma/client';
 
 describe('WebhookIngestionService (Unit Tests)', () => {
@@ -35,7 +35,7 @@ describe('WebhookIngestionService (Unit Tests)', () => {
         {
           provide: RecoveryQueueService,
           useValue: {
-            enqueueEvaluation: jest.fn().mockResolvedValue('eval:case_rec_01'),
+            enqueueEvaluation: jest.fn().mockResolvedValue('eval-org_acme_01-case_rec_01'),
           },
         },
         {
@@ -55,7 +55,10 @@ describe('WebhookIngestionService (Unit Tests)', () => {
                 webhookEventsDb.set(key, record);
                 return record;
               }),
-              update: jest.fn(async ({ where, data }) => ({ id: where.id, ...data })),
+              update: jest.fn(async ({ where, data }) => {
+                const record = [...webhookEventsDb.values()].find(event => event.id === where.id);
+                return Object.assign(record, data);
+              }),
             },
             payment: {
               findFirst: jest.fn().mockResolvedValue({
@@ -64,7 +67,8 @@ describe('WebhookIngestionService (Unit Tests)', () => {
                 amountInPaise: 249900,
                 status: PaymentStatus.PENDING,
               }),
-              update: jest.fn().mockResolvedValue({ id: 'pay_01', status: PaymentStatus.FAILED }),
+              update: jest.fn().mockResolvedValue({ id: 'pay_01' }),
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
             },
             recoveryCase: {
               findUnique: jest.fn().mockResolvedValue({
@@ -135,6 +139,42 @@ describe('WebhookIngestionService (Unit Tests)', () => {
     const res2 = await service.ingestWebhook('RAZORPAY', dto, validSignature, rawBody);
     expect(res2.accepted).toBe(true);
     expect(res2.duplicate).toBe(true);
+  });
+
+  it('retries a failed enqueue with the stored payload and acknowledges subsequent duplicates', async () => {
+    const event = {
+      eventId: 'evt_outage', eventType: 'payment.failed', organizationId: mockOrgId,
+      payload: { paymentId: 'pay_01' },
+    };
+    const deliver = (dto: typeof event) => {
+      const body = JSON.stringify(dto);
+      return service.ingestWebhook('RAZORPAY', dto, verificationService.signPayload(body), body);
+    };
+    (recoveryQueueService.enqueueEvaluation as jest.Mock).mockRejectedValueOnce(new Error('Redis unavailable'));
+    await expect(deliver(event)).rejects.toThrow(ServiceUnavailableException);
+    expect(prisma.webhookEvent.update).not.toHaveBeenCalled();
+    const replay = await deliver({ ...event, payload: { paymentId: 'other' } });
+    expect(replay.duplicate).toBe(false);
+    expect(prisma.payment.findFirst).toHaveBeenLastCalledWith({ where: { id: 'pay_01', organizationId: mockOrgId } });
+    expect((await deliver(event)).duplicate).toBe(true);
+    expect(recoveryQueueService.enqueueEvaluation).toHaveBeenCalledTimes(2);
+    expect(prisma.webhookEvent.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('resumes an incomplete payment success and ignores a late failure after settlement', async () => {
+    const deliver = (eventId: string, eventType: string) => {
+      const event = { eventId, eventType, organizationId: mockOrgId, payload: { paymentId: 'pay_01' } };
+      const body = JSON.stringify(event);
+      return service.ingestWebhook('RAZORPAY', event, verificationService.signPayload(body), body);
+    };
+    (prisma.payment.update as jest.Mock).mockRejectedValueOnce(new Error('Database unavailable'));
+    await expect(deliver('evt_success', 'payment.succeeded')).rejects.toThrow(ServiceUnavailableException);
+    expect((await deliver('evt_success', 'payment.succeeded')).duplicate).toBe(false);
+    expect(prisma.recoveryCase.update).toHaveBeenCalledTimes(1);
+    (prisma.payment.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'pay_01', status: PaymentStatus.SUCCESS });
+    await deliver('evt_late', 'payment.failed');
+    expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+    expect(recoveryQueueService.enqueueEvaluation).not.toHaveBeenCalled();
   });
 
   it('Req 13: Safely acknowledges unknown event types without error', async () => {

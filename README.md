@@ -1,608 +1,204 @@
-<div align="center">
-
-# ⚡ RevivePay
-### Autonomous AI-Powered Revenue Recovery & Deterministic Compliance Engine
-
-<p align="center">
-  <strong>Stop involuntary subscription churn. Recover failed recurring payments autonomously without human intervention or regulatory risk.</strong>
-</p>
-
-<!-- Animated / Dynamic Badges Bar -->
-<p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=20&duration=3000&pause=1000&color=2563EB&center=true&vCenter=true&width=620&lines=Autonomous+Failed+Payment+Recovery;Deterministic+RBI+Compliance+Guardrails;Zero+Double-Debit+Idempotent+Execution;SHA-256+Cryptographic+Hash-Chained+Audit+Ledger;Google+Gemini+2.0+Intelligent+Retry+Strategy" alt="Typing SVG" />
-</p>
+<h1 align="center">
+  <img src="docs/images/revivepay.svg" width="100%" alt="RevivePay — Subscription payment recovery">
+</h1>
 
 <p align="center">
-  <a href="#-system-architecture"><img src="https://img.shields.io/badge/Architecture-Modular_Monolith-0052CC?style=for-the-badge&logo=blueprint&logoColor=white" alt="Architecture" /></a>
-  <a href="#-8-stage-recovery-pipeline--direction-of-flow"><img src="https://img.shields.io/badge/Pipeline-8--Stage_State_Machine-10B981?style=for-the-badge&logo=git&logoColor=white" alt="Pipeline" /></a>
-  <a href="#-deterministic-statutory-policy-guard"><img src="https://img.shields.io/badge/Compliance-RBI_e--Mandate_Enforced-F59E0B?style=for-the-badge&logo=shield&logoColor=white" alt="Compliance" /></a>
-  <a href="#-cryptographic-immutability--audit-ledger"><img src="https://img.shields.io/badge/Audit-SHA--256_Hash--Chained-6366F1?style=for-the-badge&logo=blockchain&logoColor=white" alt="Audit" /></a>
+  <a href="#quick-start"><strong>Quick start</strong></a> &nbsp; · &nbsp;
+  <a href="#recovery-pipeline">Recovery pipeline</a> &nbsp; · &nbsp;
+  <a href="#dashboard">Dashboard</a> &nbsp; · &nbsp;
+  <a href="#local-api">Local API</a> &nbsp; · &nbsp;
+  <a href="#end-to-end-test">End-to-end test</a> &nbsp; · &nbsp;
+  <a href="#architecture">Architecture</a>
 </p>
 
-<p align="center">
-  <!-- Core Tech Badges -->
-  <img src="https://img.shields.io/badge/NestJS-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" />
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" />
-  <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-  <img src="https://img.shields.io/badge/MongoDB_Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB" />
-  <img src="https://img.shields.io/badge/Prisma_ORM-2D3748?style=flat-square&logo=prisma&logoColor=white" alt="Prisma" />
-  <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" />
-  <img src="https://img.shields.io/badge/BullMQ-FF4088?style=flat-square&logo=buffer&logoColor=white" alt="BullMQ" />
-  <img src="https://img.shields.io/badge/Google_Gemini-4285F4?style=flat-square&logo=google&logoColor=white" alt="Gemini AI" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind" />
-  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
-</p>
+**RevivePay** helps subscription teams trace a failed payment, decide when to retry it, and verify the outcome. Explore 500 sample cases in the browser or connect the dashboard to a NestJS API backed by PostgreSQL and Redis.
 
----
+> [!IMPORTANT]
+> **Automatic retries run only in the sandbox.** Both the organization and the payment provider must be in sandbox mode. The included provider simulates payments. No real money moves.
 
-[Key Highlights](#-key-highlights) • [System Architecture](#-system-architecture) • [Recovery Pipeline](#-8-stage-recovery-pipeline--direction-of-flow) • [Policy Guard (RBI)](#-deterministic-statutory-policy-guard) • [Cryptographic Audit Ledger](#-cryptographic-immutability--audit-ledger) • [Dual-Mode Dashboard](#-dual-mode-dashboard--simulator) • [Getting Started](#-getting-started) • [API Specification](#-api-specification)
+## Recovery pipeline
 
-</div>
+A ₹99 payment times out. The gateway sends a signed failure event, the recovery engine proposes a four-hour delay, and a worker checks the policy again when the timer expires.
 
----
+<a href="docs/images/pipeline.svg">
+  <picture>
+    <source media="(max-width: 650px)" srcset="docs/images/pipeline-mobile.svg">
+    <img src="docs/images/pipeline.svg" width="100%" alt="Eight stages of a sandbox retry, from a signed failure webhook through diagnosis, policy checks, scheduling, execution, verification and recovery">
+  </picture>
+</a>
 
-## 🌟 Executive Overview
+**What changes the outcome?**
 
-**RevivePay** is an enterprise-grade autonomous payment recovery and revenue assurance platform designed specifically for high-velocity recurring billing (SaaS, OTT, Subscriptions, Utilities).
+| When this happens | RevivePay responds |
+| --- | --- |
+| A gateway sends the same event twice | Acknowledges a processed duplicate without starting another recovery. |
+| The customer opts out before the timer fires | Blocks execution and escalates the scheduled case for review. |
+| The payment has already succeeded | Discards the stale job. |
+| Sandbox mode is off or the provider differs | Returns `READY_FOR_EXECUTION` after approval and waits for an authorized operator. |
+| A temporary error interrupts execution | Rolls back the database changes. BullMQ retries with the same key for the organization, case and attempt. |
+| The sandbox confirms success | Marks the payment `SUCCESS` and the case `RECOVERED`. Saves the amount, attempt and audit entry in one transaction. |
 
-When recurring payments fail due to soft errors (insufficient funds, temporary gateway downtime, network drops, rate limits), naive retry loops cause customer frustration, bank penalties, high churn, and regulatory violations.
+## Dashboard
 
-RevivePay introduces a **non-negotiable architectural invariant**:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img src="docs/images/dashboard.png" width="100%" alt="RevivePay dashboard showing recovered revenue, amounts at risk, recovery rate, recent cases and failure reasons for simulated subscriptions">
+</picture>
 
-```
-           ┌────────────────────────────────────────────────────────┐
-           │          THE REVIVEPAY ARCHITECTURAL INVARIANT         │
-           ├────────────────────────────────────────────────────────┤
-           │  1. The AI Engine PROPOSES the optimal strategy.       │
-           │  2. The Statutory Policy Guard MUST APPROVE IT.        │
-           │  3. Only the Idempotent Executor CAN EXECUTE.          │
-           │  4. Every state change is IMMUTABLY AUDIT-CHAINED.     │
-           └────────────────────────────────────────────────────────┘
-```
+<p align="center"><sub>Simulator data &nbsp; · &nbsp; <a href="docs/images/dashboard.png">Light theme</a> &nbsp; · &nbsp; <a href="docs/images/dashboard-dark.png">Dark theme</a></sub></p>
 
-> **Zero Double-Debits.** **100% Statutory Compliance.** **Autonomous Intelligence with Fallback Safeguards.**
+- **Overview** shows recovered revenue, payments at risk and common failure reasons. The date selector changes the trend chart.
+- **Recovery cases** lets you filter by status, sort by amount and open a case timeline. Press <kbd>/</kbd> to search.
+- **Analytics, Compliance and Audit trail** read metrics, policy rules and audit entries from the API when connected.
+- **Simulator** walks through a single failure or runs a batch of 500 sample cases. Subscriptions, Mandates, AI decisions and Settings remain demo views in either mode.
 
----
+## Quick start
 
-## ⚡ Key Highlights
+Use **Node.js 22** and npm. The active dashboard runs from the repository root. The `frontend2.0` folder holds an earlier version.
 
-| Feature | Description | Guarantee / Standard |
-| :--- | :--- | :--- |
-| **🤖 Hybrid AI Decision Engine** | Real-time recovery synthesis using Google Gemini 2.0 with a fallback deterministic heuristics matrix | Continuous sub-50ms synthesis even under API downtime |
-| **🛡️ Deterministic Policy Guard** | Hardcoded, non-overridable validation of 5 statutory RBI e-Mandate circular requirements | Zero regulatory breach risk; AI cannot bypass rules |
-| **🔒 Idempotent Recovery Executor** | SHA-256 cryptographically derived idempotency keys with distributed lock guards | Zero double-debit guarantee across distributed workers |
-| **🔗 Hash-Chained Audit Ledger** | Cryptographic blockchain-like sequential block hashing (`prevHash` + `currentHash`) | Mathematically tamper-evident audit trail |
-| **⏳ Asynchronous Retry Queue** | Distributed Redis + BullMQ workers with exponential backoff and jitter | Resilient handling of peak webhook spikes |
-| **🎛️ Dual-Mode UI Dashboard** | One-click toggle between **Live Backend Mode** (NestJS REST API) and **In-Browser Simulator** | Seamless demoing, QA testing, and live operations |
-
----
-
-## 🏛️ System Architecture
-
-RevivePay is architected as a high-performance **Modular Monolith** in NestJS with strict module boundaries, decoupled asynchronous message queues via Redis & BullMQ, and a reactive React 18 TypeScript frontend.
-
-```mermaid
-flowchart TD
-    %% Styling and Definitions
-    classDef client fill:#EFF6FF,stroke:#3B82F6,stroke-width:2px,color:#1E3A8A;
-    classDef gateway fill:#F5F3FF,stroke:#8B5CF6,stroke-width:2px,color:#4C1D95;
-    classDef core fill:#F0FDF4,stroke:#10B981,stroke-width:2px,color:#064E3B;
-    classDef ai fill:#FEF3C7,stroke:#F59E0B,stroke-width:2px,color:#78350F;
-    classDef guard fill:#FEE2E2,stroke:#EF4444,stroke-width:2px,color:#7F1D1D;
-    classDef queue fill:#FFF7ED,stroke:#F97316,stroke-width:2px,color:#7C2D12;
-    classDef exec fill:#ECFEFF,stroke:#06B6D4,stroke-width:2px,color:#164E63;
-    classDef data fill:#F8FAFC,stroke:#64748B,stroke-width:2px,color:#0F172A;
-
-    subgraph CLIENT_TIER [" 💻 Client & Edge Ingestion Layer "]
-        WebDashboard["React 18 Dashboard<br/>(Tailwind + Lucide + Plus Jakarta)"]:::client
-        WebhookGateway["Payment Gateways<br/>(Razorpay / Stripe / NACH / UPI)"]:::client
-        SimTrigger["Interactive In-Browser<br/>Scenario Simulator"]:::client
-    end
-
-    subgraph API_TIER [" 🛡️ Security, Routing & Ingestion Layer "]
-        API["NestJS API Gateway<br/>/api/v1 (REST + Swagger)"]:::gateway
-        AuthModule["Auth & RBAC Guard<br/>(JWT Access + Refresh Session)"]:::gateway
-        WebhookIngest["Webhook Ingestor<br/>(SHA-256 Deduplication Filter)"]:::gateway
-    end
-
-    subgraph CORE_TIER [" ⚙️ Autonomous Recovery Orchestration Engine "]
-        StateMachine["8-Stage Recovery State Machine<br/>(Strict Permissible Transitions)"]:::core
-        CaseService["Recovery Case Lifecycle Service"]:::core
-    end
-
-    subgraph INTELLIGENCE_TIER [" 🧠 Decision & Compliance Gates "]
-        AIDecision["Gemini 2.0 AI Synthesis<br/>(Optimal Channel, Timing & Method)"]:::ai
-        DeterministicFallback["Deterministic Strategy Matrix<br/>(Fallback Heuristics)"]:::ai
-        PolicyGuard["Deterministic Statutory Policy Guard<br/>(5 Invariant RBI Regulations)"]:::guard
-    end
-
-    subgraph QUEUE_TIER [" ⚡ Distributed Job Queues & Workers "]
-        RedisQueue["Redis + BullMQ Queue Cluster"]:::queue
-        EvalWorker["Evaluation Worker"]:::queue
-        RetryWorker["Scheduled Retry Worker<br/>(With Exponential Backoff + Jitter)"]:::queue
-        CooldownWorker["24h Cooldown Timer Worker"]:::queue
-    end
-
-    subgraph EXECUTION_TIER [" 🚀 Idempotent Execution Layer "]
-        IdempotentExec["Idempotent Recovery Executor<br/>(Distributed Lock Guard)"]:::exec
-        ProviderAdapter["Payment Provider Abstraction<br/>(UPI Autopay / e-NACH / Card)"]:::exec
-    end
-
-    subgraph PERSISTENCE_TIER [" 💾 Persistence & Immutability Layer "]
-        MongoDb[("MongoDB Atlas Database<br/>Prisma Client ORM")]:::data
-        AuditLedger[("Cryptographic Audit Ledger<br/>SHA-256 Chained Hash Blocks")]:::data
-        RedisCache[("Redis Memory Store<br/>Distributed Locks & Cache")]:::data
-    end
-
-    %% Direction of Flow Connections
-    WebDashboard -->|Bearer JWT| API
-    WebhookGateway -->|HTTP POST Webhooks| WebhookIngest
-    SimTrigger -->|Mock Telemetry| API
-
-    API --> AuthModule
-    WebhookIngest --> StateMachine
-    AuthModule --> CaseService
-    CaseService --> StateMachine
-
-    StateMachine --> AIDecision
-    AIDecision -.->|On Timeout / Failure| DeterministicFallback
-    AIDecision --> PolicyGuard
-    DeterministicFallback --> PolicyGuard
-
-    PolicyGuard -->|APPROVED| RedisQueue
-    PolicyGuard -->|BLOCKED / ESCALATE| StateMachine
-
-    RedisQueue --> EvalWorker
-    RedisQueue --> RetryWorker
-    RedisQueue --> CooldownWorker
-
-    RetryWorker --> IdempotentExec
-    IdempotentExec --> ProviderAdapter
-    ProviderAdapter -->|Direct Bank API| WebhookGateway
-
-    ProviderAdapter -->|Success / Failure| StateMachine
-
-    StateMachine --> AuditLedger
-    StateMachine --> MongoDb
-    IdempotentExec --> RedisCache
-    AuditLedger --> MongoDb
-```
-
----
-
-## 🔄 8-Stage Recovery Pipeline & Direction of Flow
-
-Every failed transaction enters a deterministic, verifiable state machine. Transactions cannot skip stages, and backward transitions are strictly forbidden.
-
-### 📊 Visual Pipeline Flowchart
-
-```mermaid
-flowchart LR
-    %% Stage Nodes
-    S1(["1. DETECT<br/><b>Payment Failed</b>"]):::detect
-    S2(["2. DIAGNOSE<br/><b>Error Classification</b>"]):::diag
-    S3(["3. DECIDE<br/><b>AI Strategy Synthesis</b>"]):::decide
-    S4{"4. COMPLIANCE<br/><b>5 RBI Guards</b>"}:::guard
-    S5(["5. SCHEDULED<br/><b>Queue Dispatch</b>"]):::queue
-    S6(["6. EXECUTING<br/><b>Idempotent Retry</b>"]):::exec
-    S7{"7. VERIFY<br/><b>Gateway Callback</b>"}:::verify
-    
-    %% Terminal Nodes
-    T_REC(["✅ RECOVERED<br/>Revenue Preserved"]):::success
-    T_ESC(["⚠️ ESCALATED<br/>Manual Intervention"]):::escalate
-    T_STP(["🛑 STOPPED<br/>Mandate Invalid"]):::stopped
-
-    %% Flow Lines
-    S1 -->|Telemetry Ingested| S2
-    S2 -->|Categorized Context| S3
-    S3 -->|Proposed Action| S4
-
-    S4 -->|Verdict: APPROVED| S5
-    S4 -->|Verdict: REJECTED / Max Retries| T_STP
-    S4 -->|Verdict: High Value Threshold| T_ESC
-
-    S5 -->|Timer Elapses + Jitter| S6
-    S6 -->|Webhook / API Status| S7
-
-    S7 -->|Charge Confirmed| T_REC
-    S7 -->|Charge Failed & Attempts < 3| S2
-    S7 -->|Exhausted All Retries| T_ESC
-
-    %% Class Styles
-    classDef detect fill:#FEF2F2,stroke:#EF4444,stroke-width:2px,color:#991B1B;
-    classDef diag fill:#FFFBEB,stroke:#F59E0B,stroke-width:2px,color:#92400E;
-    classDef decide fill:#EFF6FF,stroke:#3B82F6,stroke-width:2px,color:#1E40AF;
-    classDef guard fill:#FEE2E2,stroke:#DC2626,stroke-width:3px,color:#7F1D1D;
-    classDef queue fill:#FFF7ED,stroke:#EA580C,stroke-width:2px,color:#9A3412;
-    classDef exec fill:#F0FDF4,stroke:#16A34A,stroke-width:2px,color:#166534;
-    classDef verify fill:#FAF5FF,stroke:#9333EA,stroke-width:2px,color:#581C87;
-    classDef success fill:#ECFDF5,stroke:#059669,stroke-width:3px,color:#065F46;
-    classDef escalate fill:#FFFBEB,stroke:#D97706,stroke-width:2px,color:#78350F;
-    classDef stopped fill:#F1F5F9,stroke:#64748B,stroke-width:2px,color:#334155;
-```
-
----
-
-### ⏱️ Sequence of Execution: End-to-End Recovery Lifecycle
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Customer as 👤 Customer
-    participant Gateway as 🏦 Payment Gateway
-    participant Ingest as 📥 Ingestion & Webhooks
-    participant SM as ⚙️ State Machine
-    participant AI as 🧠 Gemini AI Engine
-    participant Guard as 🛡️ RBI Policy Guard
-    participant Queue as ⚡ BullMQ / Redis
-    participant Exec as 🚀 Idempotent Executor
-    participant Audit as 🔗 Audit Ledger (SHA-256)
-
-    Customer->>Gateway: Monthly Subscription Charge (₹2,499)
-    Gateway-->>Customer: ❌ Charge Failed (Insufficient Balance)
-    Gateway->>Ingest: Webhook (event: payment.failed, err: INSUFFICIENT_FUNDS)
-    Ingest->>Ingest: Verify Signature & SHA-256 Deduplicate
-    Ingest->>SM: Initialize Recovery Case [Stage: DETECTED]
-    SM->>Audit: Append Block (Event: DETECTED, PrevHash: H0)
-
-    SM->>SM: Categorize Error [Stage: DIAGNOSING]
-    SM->>AI: Request Optimal Recovery Strategy
-    Note over AI: Analyzes error pattern, salary cycles & customer timezone
-    AI-->>SM: Propose Retry at 09:30 AM via UPI Autopay [Stage: DECIDING]
-
-    SM->>Guard: Evaluate 5 Statutory RBI Rules [Stage: COMPLIANCE_CHECK]
-    Note over Guard: Check Retry Count (<3), Cooldown (24h), Mandate Active, Opt-Out False
-    Guard-->>SM: Verdict: APPROVED (No statutory violations)
-
-    SM->>Queue: Dispatch Job (Delay: 24h + 120s Jitter) [Stage: ACTION_SCHEDULED]
-    SM->>Audit: Append Block (Event: ACTION_SCHEDULED, Hash: H1)
-
-    Note over Queue: Timer triggers after scheduled delay
-    Queue->>Exec: Execute Payment Attempt
-    Exec->>Exec: Acquire Distributed Lock & Compute Idempotency Key
-    Exec->>Gateway: POST /v1/payments/retry (IdempotencyKey: idemp_revive_8f29e102)
-    Gateway-->>Customer: Debited ₹2,499 successfully
-    Gateway-->>Exec: Status: SUCCESS (Charge verified)
-
-    Exec->>SM: Transition Case [Stage: RECOVERED]
-    SM->>Audit: Append Cryptographic Block (Status: RECOVERED, Hash: H2)
-    SM-->>Customer: 💬 WhatsApp / Email: Payment Successfully Renewed
-```
-
----
-
-### 📋 Detailed Stage Invariant Matrix
-
-| # | Stage Name | Trigger / Input | Invariant Enforcement | Next Permissible Stage |
-|:---|:---|:---|:---|:---|
-| **1** | `DETECTED` | Inbound `payment.failed` webhook or simulation event | Validates gateway cryptographic signature and deduplicates webhook ID. | `DIAGNOSING`, `ESCALATED`, `STOPPED` |
-| **2** | `DIAGNOSING` | Raw gateway error payload & telemetry | Categorizes failure into: `SOFT_INSUFFICIENT_FUNDS`, `SOFT_GATEWAY_TIMEOUT`, `HARD_REVOKED`, or `HARD_EXPIRED`. | `DECIDING`, `ESCALATED`, `STOPPED` |
-| **3** | `DECIDING` | Customer payment history & failure taxonomy | Invokes **Gemini 2.0 AI Engine** with strict JSON schema. If AI latency > 800ms, engages **Deterministic Fallback Matrix**. | `COMPLIANCE_CHECK`, `ESCALATED`, `STOPPED` |
-| **4** | `COMPLIANCE_CHECK`| Proposed AI strategy + Case Context | Deterministic evaluation of all 5 statutory rules. **Zero AI override allowed**. | `ACTION_SCHEDULED`, `ESCALATED`, `STOPPED` |
-| **5** | `ACTION_SCHEDULED`| Policy Verdict: `APPROVED` | Computes scheduled execution timestamp + randomized anti-thundering jitter (±120s) and enqueues into BullMQ. | `ACTION_EXECUTING`, `ESCALATED`, `STOPPED` |
-| **6** | `ACTION_EXECUTING`| Queue worker dequeues scheduled job | Acquires Redis distributed lock with TTL. Derives deterministic idempotency key. Dispatches to Payment Provider. | `VERIFYING`, `ESCALATED` |
-| **7** | `VERIFYING` | Direct provider callback or synchronous response | Polls or verifies authoritative payment confirmation from banking rails. | `RECOVERED`, `ESCALATED`, `DIAGNOSING` |
-| **8** | `RECOVERED` | Gateway verified `SUCCESS` | Emits recovery analytics, releases locks, sends customer receipt, and logs cryptographic audit record. | *Terminal State* |
-
----
-
-## 🛡️ Deterministic Statutory Policy Guard
-
-The **Policy Guard** acts as an impassable firewall between AI strategy recommendations and actual financial execution. It programmatically implements the **Reserve Bank of India (RBI) circular on Recurring Transactions via e-Mandate (RBI/2019-20/88 & updates)**:
-
-```
-                          ┌────────────────────────┐
-                          │   PROPOSED STRATEGY    │
-                          └───────────┬────────────┘
-                                      │
-              ┌───────────────────────▼────────────────────────┐
-              │           5 NON-NEGOTIABLE RBI GUARDS          │
-              ├────────────────────────────────────────────────┤
-              │ [Rule 1] MAX_RETRY_LIMIT        (≤ 3 Attempts) │
-              │ [Rule 2] RETRY_COOLDOWN         (≥ 24h Buffer) │
-              │ [Rule 3] MANDATE_ACTIVE_CHECK   (Valid Status) │
-              │ [Rule 4] CUSTOMER_OPT_OUT_CHECK (Not Revoked)  │
-              │ [Rule 5] HIGH_VALUE_DUAL_AUTH   (≤ ₹15,000)    │
-              └───────────────────────┬────────────────────────┘
-                                      │
-                         ┌────────────┴────────────┐
-                         ▼                         ▼
-                  [ APPROVED ]              [ REJECTED ]
-               Proceed to Queue           Halt & Escalate
-```
-
-### 📜 The 5 Statutory Rules Defined
-
-1. **`MAX_RETRY_LIMIT` (RBI-REC-001)**:
-   - Prohibits more than **3 automated recovery attempts** for a single billing cycle failure. Prevents harassment and bank penalty fees.
-2. **`RETRY_COOLDOWN` (RBI-REC-002)**:
-   - Enforces a mandatory **24-hour spacing** between attempts to comply with pre-debit customer notification mandates.
-3. **`MANDATE_ACTIVE_CHECK` (RBI-REC-003)**:
-   - Validates that the underlying e-Mandate registered with NPCI / Card Network is in an `ACTIVE` state and has not expired or failed.
-4. **`CUSTOMER_OPT_OUT_CHECK` (RBI-REC-004)**:
-   - Immediate cancellation if the user has revoked the mandate or opted out through their banking app.
-5. **`HIGH_VALUE_DUAL_AUTH` (RBI-REC-005)**:
-   - For recurring amounts above **₹15,000 INR**, automated headless recovery without Additional Factor of Authentication (AFA) is blocked and immediately flagged for stepped-up authentication.
-
----
-
-## 🔗 Cryptographic Immutability & Audit Ledger
-
-Financial and compliance audits demand tamper-evident proof of every action. RevivePay maintains a **sequential SHA-256 hash-chained audit ledger** in MongoDB:
-
-$$\text{Hash}_n = \text{SHA-256}(\text{Hash}_{n-1} + \text{CaseId} + \text{Timestamp} + \text{Stage} + \text{Metadata})$$
-
-```
-┌────────────────────────────────┐       ┌────────────────────────────────┐
-│         AUDIT BLOCK 0          │       │         AUDIT BLOCK 1          │
-├────────────────────────────────┤       ├────────────────────────────────┤
-│ Event: CASE_DETECTED           │       │ Event: STRATEGY_DECIDED        │
-│ PrevHash: 00000000000000000000 │ ───►  │ PrevHash: e3b0c44298fc1c149afb │
-│ CurrentHash: e3b0c44298fc1c14  │       │ CurrentHash: 7f83b1657ff1fc53b │
-└────────────────────────────────┘       └────────────────┬───────────────┘
-                                                          │
-                                         ┌────────────────▼───────────────┐
-                                         │         AUDIT BLOCK 2          │
-                                         ├────────────────────────────────┤
-                                         │ Event: POLICY_APPROVED         │
-                                         │ PrevHash: 7f83b1657ff1fc53b67b │
-                                         │ CurrentHash: 4a2d81f28b49e102d │
-                                         └────────────────────────────────┘
-```
-
-- **Independent Ledger Verifier**: Any auditor or regulator can call `GET /api/v1/audit-trail/verify` to re-traverse the cryptographic chain from the genesis block. If any record in MongoDB was manually modified, the hash mismatch is instantly pinpointed.
-
----
-
-## 🎛️ Dual-Mode Dashboard & Simulator
-
-RevivePay ships with an enterprise-grade React 18 UI configured to run in **Dual Modes**:
-
-<div align="center">
-  <img src="https://img.shields.io/badge/Mode_1-Live_Backend_API-2563EB?style=for-the-badge&logo=fastapi&logoColor=white" alt="Live Mode" />
-  <img src="https://img.shields.io/badge/Mode_2-In--Browser_Simulator-10B981?style=for-the-badge&logo=speedtest&logoColor=white" alt="Simulator Mode" />
-</div>
-
-<br/>
-
-```
-                ┌───────────────────────────────────────────┐
-                │        REVIVEPAY DUAL-MODE SWITCHER       │
-                ├───────────────────────────────────────────┤
-                │  [●] LIVE BACKEND API                     │
-                │      Connects to NestJS + MongoDB Atlas   │
-                │                                           │
-                │  [○] IN-BROWSER SIMULATOR                 │
-                │      Zero-backend, instant deterministic  │
-                │      state machine test bench             │
-                └───────────────────────────────────────────┘
-```
-
-### 🖥️ Dashboard Views Included
-
-1. **📊 Executive Overview (`/`)**: Metric cards for Total At-Risk Revenue, Successfully Recovered ARR, Active Mandates, Policy Pass Rate, and Live Recovery Funnel.
-2. **📁 Recovery Cases (`/cases`)**: Filterable data table of active and resolved recovery incidents with real-time stage badges.
-3. **🧠 AI Strategy Room (`/ai-decisions`)**: Live Gemini strategy logs, reasoning breakdown, recommended retry windows, and fallback status.
-4. **🛡️ Statutory Compliance Center (`/compliance`)**: Real-time rule toggles, RBI limit thresholds, and violation inspection logs.
-5. **🔗 Cryptographic Audit Trail (`/audit-trail`)**: Visual block-chain view of immutable logs with one-click cryptographic verification.
-6. **📈 Recovery Analytics (`/analytics`)**: Funnel conversion charts, gateway error distribution, and retry window performance heatmaps.
-7. **🎮 Interactive Recovery Simulator (`/simulator`)**: Comprehensive sandbox allowing developers to inject failure payloads, step through the 8 stages manually, and test policy violations.
-8. **📑 Mandate Management (`/mandates`)**: UPI Autopay, e-NACH, and Debit Card recurring mandate health records.
-9. **💳 Subscription Management (`/subscriptions`)**: Customer recurring plan tiers and churn risk monitors.
-10. **⚙️ Workspace Settings (`/settings`)**: Multi-tenant organization configs, webhook secret keys, and notification channels.
-
----
-
-## 📂 Project Structure
-
-```
-revivepay/
-│
-├── 📂 backend/                                # NestJS Modular Monolith API
-│   ├── 📂 prisma/
-│   │   ├── schema.prisma                     # MongoDB Atlas schema with ObjectIds
-│   │   └── seed.ts                           # Deterministic seed script (42 mock records)
-│   ├── 📂 src/
-│   │   ├── 📂 common/                         # Global guards, interceptors, Prisma service
-│   │   ├── 📂 queues/                         # BullMQ / Redis queues & workers
-│   │   │   ├── 📂 processors/                 # Evaluation, retry, cooldown processors
-│   │   │   └── queue.factory.ts              # Redis resilient queue factory
-│   │   ├── 📂 modules/
-│   │   │   ├── 📂 auth/                       # Multi-tenant JWT auth, refresh sessions & RBAC
-│   │   │   ├── 📂 users/                      # User management & tenant isolation
-│   │   │   ├── 📂 payments/                   # Payment gateway abstractions & sandbox
-│   │   │   ├── 📂 recovery/                   # 8-Stage Recovery State Machine engine
-│   │   │   ├── 📂 ai-decision/                # Google Gemini 2.0 AI + Heuristics fallback
-│   │   │   ├── 📂 policy-guard/               # Deterministic 5 RBI statutory rules engine
-│   │   │   ├── 📂 executor/                   # Idempotent executor with distributed locks
-│   │   │   ├── 📂 webhooks/                   # Deduplicated signature-verified ingestor
-│   │   │   ├── 📂 audit/                      # SHA-256 hash-chained cryptographic ledger
-│   │   │   └── 📂 analytics/                  # Aggregate financial metrics & funnel analytics
-│   │   ├── app.module.ts                     # Root NestJS application module
-│   │   └── main.ts                           # Bootstrap, CORS, validation pipe & Swagger
-│   ├── package.json
-│   └── tsconfig.json
-│
-├── 📂 src/                                    # React 18 + Vite Production Frontend
-│   ├── 📂 components/                         # Modular FinTech component library
-│   │   ├── 📂 layout/                         # Sidebar, TopNav, Header, Theme toggles
-│   │   ├── 📂 dashboard/                      # Metric cards, funnel visualizer, mini charts
-│   │   ├── 📂 cases/                          # Case drawers, stage pills, timeline
-│   │   ├── 📂 compliance/                     # Rule status pills, policy override modal
-│   │   └── 📂 simulation/                     # Interactive failure injector & step visualizer
-│   ├── 📂 pages/                              # 10 core operational pages
-│   ├── 📂 services/                           # Dual-mode API services & HTTP client
-│   ├── 📂 hooks/                              # Custom simulation, theme, and data hooks
-│   └── 📂 types/                              # Strict TypeScript interfaces & Enums
-│
-├── 📂 frontend2.0/                            # Standalone frontend distribution
-├── docker-compose.yml                         # Local Docker services (Redis + MongoDB)
-├── tailwind.config.js                         # Design system colors, fonts, animations
-├── vite.config.ts                             # Vite configuration & proxy routing
-└── README.md                                  # You are here!
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Ensure the following runtimes are installed on your system:
-- **Node.js**: `v18.x` or higher
-- **npm** or **pnpm**
-- **MongoDB**: MongoDB Atlas connection string (or local MongoDB 7.0 replica set)
-- **Redis**: Redis 6+ (local or cloud instance like Upstash/Redis Cloud)
-
----
-
-### 1️⃣ Clone & Repository Setup
-
-```bash
-git clone https://github.com/singhpratham586/Revive_pay.git
+```sh
+git clone --branch codex/revive-dashboard https://github.com/singhpratham586/Revive_pay.git
 cd Revive_pay
-```
-
----
-
-### 2️⃣ Backend Configuration & Startup
-
-```bash
-# Navigate to the backend directory
-cd backend
-
-# Install dependencies
-npm install
-
-# Configure environment variables
-cp .env.example .env
-```
-
-Ensure your `backend/.env` contains your MongoDB and Redis credentials:
-
-```ini
-PORT=4000
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
-
-# MongoDB Atlas or local replica set
-DATABASE_URL="mongodb+srv://<username>:<password>@cluster0.mongodb.net/revivepay_db?retryWrites=true&w=majority"
-REDIS_URL="redis://localhost:6379"
-
-# Security & Secrets
-JWT_SECRET=dev_jwt_access_secret_revivepay_2026
-JWT_REFRESH_SECRET=dev_jwt_refresh_secret_revivepay_2026
-GEMINI_API_KEY=your_gemini_api_key_here
-```
-
-Sync database schema & seed initial test dataset:
-
-```bash
-# Push Prisma schema to MongoDB Atlas
-npm run prisma:migrate
-
-# Seed 42 relational test records (Users, Subscriptions, Mandates, Cases)
-npx ts-node prisma/seed.ts
-
-# Start backend in development watch mode
-npm run start:dev
-```
-
-Backend endpoints will be available at:
-- **API Base**: `http://localhost:4000/api/v1`
-- **Swagger Documentation**: `http://localhost:4000/api/docs`
-- **Health Check**: `http://localhost:4000/api/v1/health`
-
----
-
-### 3️⃣ Frontend Configuration & Startup
-
-Open a second terminal in the project root:
-
-```bash
-# In the project root directory
-npm install
-
-# Configure environment variables
-cp .env.example .env
-```
-
-```ini
-# Root .env configuration
-VITE_API_URL=http://localhost:4000/api/v1
-VITE_DATA_SOURCE_MODE=LIVE_BACKEND
-```
-
-Start Vite development server:
-
-```bash
+npm ci
 npm run dev
 ```
 
-The UI dashboard will open instantly at:
-👉 **`http://localhost:5173`**
+Open [localhost:5173](http://localhost:5173) and select **Run simulation**. The browser simulator works without a database or API key. To exercise the Redis workers, continue with the local API.
 
----
+## Local API
 
-## 🔐 Pre-Seeded Test Credentials
+Keep Vite running. In a second terminal at the repository root, start the services from [Docker Compose](docker-compose.yml) and install the backend dependencies.
 
-When testing the dashboard in **LIVE_BACKEND** mode, sign in using any of the seeded enterprise accounts:
-
-| Role | Email | Password | Permissions & Scope |
-|:---|:---|:---|:---|
-| **ADMIN** | `admin@acmesaas.in` | `AdminPass@123` | Full access: trigger recoveries, modify policy rules, manage users |
-| **OPERATOR** | `aarav@acmesaas.in` | `AdminPass@123` | Case triage, manual retry execution, simulation runner |
-| **AUDITOR** | `priya@acmesaas.in` | `AdminPass@123` | Read-only compliance review, cryptographic audit ledger verification |
-
----
-
-## 📡 API Specification
-
-| Method | Endpoint | Description | Access Level |
-|:---|:---|:---|:---|
-| `GET` | `/api/v1/health` | Service health & MongoDB / Redis ping | Public |
-| `POST` | `/api/v1/auth/login` | Authenticate tenant user & obtain JWT pair | Public |
-| `POST` | `/api/v1/webhooks/:provider` | Ingest gateway webhook (`payment.failed`) | Gateway Signature |
-| `GET` | `/api/v1/recovery/cases` | List paginated recovery cases with filters | Authenticated |
-| `GET` | `/api/v1/recovery/cases/:id` | Fetch complete 8-stage case detail & timeline | Authenticated |
-| `POST` | `/api/v1/recovery/cases/:id/transition` | Manually transition case state | OPERATOR / ADMIN |
-| `POST` | `/api/v1/policy-guard/evaluate` | Evaluate 5 statutory RBI rules on a case | Authenticated |
-| `GET` | `/api/v1/policy-guard/rules` | Fetch active compliance policies & limits | Authenticated |
-| `POST` | `/api/v1/ai-decisions/analyze` | Request Gemini 2.0 AI recovery strategy | Authenticated |
-| `POST` | `/api/v1/executor/execute` | Dispatch idempotent recovery attempt | ADMIN |
-| `GET` | `/api/v1/audit-trail` | Paginated immutable audit blocks | AUDITOR / ADMIN |
-| `GET` | `/api/v1/audit-trail/verify` | Cryptographically verify SHA-256 hash chain | AUDITOR / ADMIN |
-| `GET` | `/api/v1/analytics/overview` | Real-time recovery rates & saved ARR | Authenticated |
-
----
-
-## 🧪 Verification & Testing
-
-RevivePay includes full unit and integration test suites:
-
-```bash
-# Run backend test suite
+```sh
+docker compose up -d --wait postgres redis
 cd backend
-npm run test
-
-# Run end-to-end tests
-npm run test:e2e
-
-# Run frontend production build test
-cd ..
-npm run build
+npm ci
+npm run prisma:generate
 ```
 
+Copy [`backend/.env.example`](backend/.env.example) to `backend/.env` if you don't already have one. Use a disposable development database for seeding and tests.
+
+| Variable | Local setup |
+| --- | --- |
+| `DATABASE_URL`, `REDIS_URL` | The template matches the Compose services. You can also use your own PostgreSQL and Redis instances. |
+| `JWT_SECRET` | Set a random secret for signing access tokens. Refresh tokens are generated separately. |
+| `PAYMENT_WEBHOOK_SECRET`, `POLICY_GUARD_HMAC_SECRET` | Set distinct random values for webhook and policy signatures. Add the policy key if absent. |
+| `SEED_DEMO_PASSWORD` | Choose a local password for the demo accounts before seeding. |
+| `GEMINI_API_KEY` | Optional. Without a key, the decision service uses its built-in fallback rules. |
+
+Run the following from `backend`. Keep secrets in your local environment and out of version control.
+
+```sh
+npx prisma migrate deploy
+node --env-file=.env -r ts-node/register prisma/seed.ts
+npm run start:dev
+```
+
+Check [API health](http://localhost:4000/api/v1/health) for database and Redis connectivity. Open [Swagger](http://localhost:4000/api/docs) to explore the routes. The API starts all four workers.
+
+<details>
+<summary><strong>Connect the dashboard and sign in</strong></summary>
+
+Use the data selector at the bottom of the sidebar to switch from the simulator to the API. Sign in with the password you set in `SEED_DEMO_PASSWORD`.
+
+| Role | Demo account |
+| --- | --- |
+| Admin | `admin@acmesaas.in` |
+| Operator | `aarav@acmesaas.in` |
+| Auditor | `priya@acmesaas.in` |
+
+The frontend defaults to `http://localhost:4000/api/v1`. To change the API address or open in connected mode, copy the root [`.env.example`](.env.example) to `.env`, set `VITE_API_URL` or `VITE_DATA_SOURCE_MODE=LIVE_BACKEND`, and restart Vite. Signing out returns to the simulator.
+
+</details>
+
+## End-to-end test
+
+The [queue integration test](backend/test/queues.integration.ts) starts its own NestJS app. It uses real BullMQ workers, Redis and a migrated PostgreSQL database. The payment provider stays in the sandbox.
+
+From `backend`, use these PowerShell commands with a disposable instance of the Compose services.
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://revivepay_user:revivepay_dev_password@127.0.0.1:5432/revivepay_db?schema=public"
+$env:TEST_REDIS_URL = "redis://127.0.0.1:6379/1"
+npm run test:queues
+```
+
+1. A temporary operator signs in and creates a ₹99 payment with a simulated network timeout.
+2. The test submits the signed failure webhook twice and checks for one scheduled retry.
+3. It verifies the four-hour delay, then shortens **only that test timer** to 1.5 seconds. The worker wakes up and executes the retry automatically.
+4. The test reads the payment, recovery case, dashboard totals and audit verification through the API.
+5. It checks replay protection, a temporary provider failure, a sandbox mode change, an opt-out, batch jobs and cooldowns. It removes the test organization and its isolated queues afterward.
+
+<details>
+<summary><strong>Build and run the remaining checks</strong></summary>
+
+| Working directory | Command | Check |
+| --- | --- | --- |
+| Repository root | `npm run build` | Frontend type check and production bundle |
+| `backend` | `npm run build` | NestJS build |
+| `backend` | `npm test -- --runInBand` | Unit tests |
+| `backend` | `npm run test:e2e -- --runInBand` | API end-to-end tests |
+
+</details>
+
+## Architecture
+
+The [React dashboard](src/pages) uses TypeScript, Vite and Recharts. The [NestJS backend](backend/src) handles tenant access, recovery decisions and payment execution. [Prisma](backend/prisma/schema.prisma) stores payment and audit records in PostgreSQL.
+
+```mermaid
+flowchart LR
+    UI[React dashboard] --> API[NestJS API]
+    Hook[Signed webhook] --> API
+    API --> DB[(PostgreSQL)]
+    API --> Q[(Redis)]
+    Q --> Worker[BullMQ workers]
+    Worker --> Guard{Policy check}
+    Guard -->|Blocked| Review[Stop or escalate]
+    Guard -->|Approved| Mode{Sandbox?}
+    Mode -->|Yes| Exec[Sandbox executor]
+    Mode -->|No| Manual[Operator review]
+    Exec --> DB
+    classDef green fill:#244f3e,stroke:#244f3e,color:#ffffff
+    classDef mint fill:#dceee3,stroke:#7cac94,color:#183c2c
+    classDef amber fill:#fbefdb,stroke:#cbaa75,color:#674615
+    class API,Worker,Exec green
+    class UI,Hook,DB,Q,Guard,Mode mint
+    class Manual,Review amber
+```
+
+| Queue | Responsibility |
+| --- | --- |
+| [`recovery-evaluation`](backend/src/queues/processors/recovery-evaluation.processor.ts) | Diagnoses the failure, evaluates policy and schedules eligible retries. |
+| [`scheduled-retry`](backend/src/queues/processors/scheduled-retry.processor.ts) | Rechecks the payment and policy, then hands approved sandbox jobs to the [executor](backend/src/modules/executor/services/executor.service.ts). |
+| [`cooldown-timer`](backend/src/queues/processors/cooldown-timer.processor.ts) | Sends an eligible case back for evaluation when its cooldown ends. |
+| [`batch-processor`](backend/src/queues/processors/batch-processor.processor.ts) | Queues one evaluation per distinct case in a batch. |
+
+The [policy evaluator](backend/src/modules/policy-guard/services/policy-evaluator.service.ts) checks retry limits, cooldowns, customer opt-outs, mandate status and high-value authorization. The [audit verifier](backend/src/modules/audit/services/audit-verifier.service.ts) recalculates each record’s hash and checks its link to the previous entry.
+
+<details>
+<summary><strong>API reference and troubleshooting</strong></summary>
+
+All routes use the `/api/v1` prefix. Sign in with `POST /auth/login` and pass the access token as a bearer token. Health is public. Webhooks use an HMAC-SHA256 signature in `x-webhook-signature`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Check database and Redis connectivity |
+| GET | `/queues/health` | Inspect worker readiness, paused queues and job counts |
+| POST | `/payments` | Create a sandbox payment |
+| POST | `/webhooks/:provider` | Deliver a signed payment event |
+| GET | `/recovery/cases/:id` | Inspect the recovery timeline and attempts |
+| POST | `/ai-decisions/analyze` | Request a diagnosis |
+| POST | `/policy-guard/evaluate` | Evaluate a proposed recovery action |
+| POST | `/executor/execute` | Request manual execution with authorization and an idempotency key |
+| GET | `/analytics/overview` | Read recovery rates and amounts |
+| GET | `/audit-trail/verify` | Verify the organization’s audit chain |
+
+**Redis is connected but a job is waiting.** Check the delayed count and worker readiness in `/queues/health`. A scheduled job stays delayed until its retry window. Instances sharing jobs must use the same Redis database and `QUEUE_PREFIX` (default `bull`).
+
+**A webhook returned HTTP 503.** Restore the unavailable service, then redeliver the signed event with its original provider and event ID. RevivePay can resume an unprocessed delivery.
+
+</details>
+
 ---
 
-## 📜 License & Compliance Disclaimers
-
-This project is licensed under the **MIT License**.
-
-> **Regulatory Compliance Note**: RevivePay's statutory rule engine is designed around the Reserve Bank of India (RBI) circulars on *Processing of e-Mandates for recurring transactions* (RBI/2019-20/88 DPSS.CO.PD.No.447/02.14.003/2019-20 and subsequent amendments). Organizations must ensure their registered merchant agreements with payment aggregators uphold compliant pre-debit notifications and mandate lifecycles.
-
-<div align="center">
-  <br/>
-  <sub>Built with ❤️ for resilient subscription commerce and zero involuntary churn.</sub>
-</div>
+[MIT License](LICENSE) · This project demonstrates recovery workflows with simulated payments. The included policy rules do not establish regulatory compliance.

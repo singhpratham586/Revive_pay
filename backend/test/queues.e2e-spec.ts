@@ -79,8 +79,10 @@ describe('BullMQ Recovery Queues & Workers (e2e)', () => {
       })
       .overrideProvider(QueueFactory)
       .useValue({
+        isWorkerReady: jest.fn().mockReturnValue(true),
         getOrCreateQueue: jest.fn((name) => ({
           name,
+          isPaused: jest.fn().mockResolvedValue(false),
           add: jest.fn(async (jobName, data, opts) => ({
             id: opts?.jobId || `job_${Date.now()}`,
           })),
@@ -173,7 +175,7 @@ describe('BullMQ Recovery Queues & Workers (e2e)', () => {
         .expect(202);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.jobId).toBe('eval:case_01');
+      expect(res.body.jobId).toBe('eval-org_acme_01-case_01');
     });
 
     it('OPERATOR role can dispatch batch cases (returns 202 Accepted)', async () => {

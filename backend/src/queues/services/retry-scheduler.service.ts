@@ -38,11 +38,11 @@ export class RetrySchedulerService {
    * Schedules a delayed retry job for a recovery case
    */
   async scheduleRetry(
-    payload: ScheduledRetryJobPayload,
+    payload: Omit<ScheduledRetryJobPayload, 'scheduledFor'>,
     optimalRetryWindow?: string | null,
   ): Promise<string> {
     const delayMs = this.calculateDelayMs(optimalRetryWindow);
-    return this.queueService.enqueueScheduledRetry(payload, delayMs);
+    return this.queueService.enqueueScheduledRetry({ ...payload, scheduledFor: Date.now() + delayMs }, delayMs);
   }
 
   /**

@@ -341,21 +341,15 @@ export function SimulatorPage() {
   const progressPct = metrics.totalCases > 0 ? (metrics.casesProcessed / metrics.totalCases) * 100 : 0;
 
   return (
-    <div className="space-y-8 max-w-[1400px] mx-auto pb-12">
+    <div className="simulator space-y-8 max-w-[1400px] mx-auto pb-12">
       {/* Top Banner & Mode Toggle */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              Autonomous Recovery Engine
-            </span>
-            <span className="text-xs text-muted-foreground">• Deterministic Policy Enforcement</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-            RevivePay Agent Lifecycle Simulator
+            Recovery simulator
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Experience the complete 8-stage revenue recovery agent lifecycle in real time.
+            Step through a failed payment or run a batch of 500 simulated cases.
           </p>
         </div>
 
@@ -371,7 +365,7 @@ export function SimulatorPage() {
             )}
           >
             <Brain className="h-3.5 w-3.5" />
-            <span>Single Case Lifecycle Inspector</span>
+            <span>Single case</span>
           </button>
           <button
             onClick={() => setViewMode('batch')}
@@ -383,17 +377,17 @@ export function SimulatorPage() {
             )}
           >
             <Activity className="h-3.5 w-3.5" />
-            <span>500-Case Batch Stream Engine</span>
+            <span>Batch stream</span>
           </button>
         </div>
       </div>
 
-      {/* Primary KPI Ribbon */}
+      {viewMode === 'batch' && (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Revenue At Risk</span>
           <p className="text-lg sm:text-xl font-bold text-red-600 dark:text-red-400 mt-0.5">
-            {metrics.revenueAtRisk > 0 ? formatCurrency(metrics.revenueAtRisk) : '₹4.20L'}
+            {metrics.totalCases ? formatCurrency(metrics.revenueAtRisk) : '—'}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">500 failed subscriptions</p>
         </div>
@@ -403,7 +397,7 @@ export function SimulatorPage() {
             Revenue Recovered
           </span>
           <p className="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
-            {metrics.revenueRecovered > 0 ? formatCurrency(metrics.revenueRecovered) : '₹2.80L'}
+            {formatCurrency(metrics.revenueRecovered)}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Successfully revived</p>
         </div>
@@ -411,21 +405,21 @@ export function SimulatorPage() {
         <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Recovery Rate</span>
           <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
-            {metrics.recoveryRate > 0 ? `${metrics.recoveryRate.toFixed(1)}%` : '66.7%'}
+            {metrics.recoveryRate.toFixed(1) + '%'}
           </p>
-          <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">+36pp vs unmanaged</p>
+          <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">Of processed cases</p>
         </div>
 
         <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Compliance Violations</span>
-          <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">0</p>
+          <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">{metrics.complianceViolations}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">100% Policy Adherence</p>
         </div>
 
         <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Human Escalations</span>
           <p className="text-lg sm:text-xl font-bold text-orange-600 dark:text-orange-400 mt-0.5">
-            {metrics.escalations > 0 ? metrics.escalations : 40}
+            {metrics.escalations}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Policy limits exceeded</p>
         </div>
@@ -433,11 +427,13 @@ export function SimulatorPage() {
         <div className="rounded-lg border border-border bg-card p-3.5">
           <span className="text-[11px] font-medium text-muted-foreground uppercase">Processed Cases</span>
           <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
-            {metrics.casesProcessed > 0 ? `${metrics.casesProcessed}/500` : '500/500'}
+            {metrics.casesProcessed}/500
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Continuous lifecycle</p>
         </div>
       </div>
+
+      )}
 
       {/* VIEW 1: HERO SINGLE-CASE LIFECYCLE INSPECTOR */}
       {viewMode === 'inspector' && (

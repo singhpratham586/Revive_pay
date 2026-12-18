@@ -209,18 +209,20 @@ function generateRecoveryCases(
 
     const complianceRulesChecked = generateComplianceChecks(failureReason, retryCount, maxRetries, mandate.status, sub.amount);
 
-    // Determine outcome
-    let outcome: RecoveryCase['outcome'] = 'pending';
-    let currentStage: RecoveryCase['currentStage'] = 'detected';
-    let status: RecoveryCase['status'] = 'at_risk';
-    let recoveredAmount = 0;
-
-    if (i < 320) {
-      // These will be processed during simulation
-      // Leave as pending/detected
-    }
-
-    const detected = randomDate(2);
+    // Seed a month of case history. Starting a batch resets each case in SimulationEngine.
+    const age = seededRandom() * 29;
+    const detected = new Date(Date.now() - age * 86400000).toISOString();
+    const roll = seededRandom();
+    const status: RecoveryCase['status'] = age < 0.04 ? 'at_risk'
+      : age < 0.4 && roll > 0.67 ? 'diagnosing'
+      : complianceResult === 'blocked' ? (roll < 0.55 ? 'escalated' : 'stopped')
+      : roll < 0.81 ? 'recovered' : roll < 0.96 ? 'recovering' : 'churned';
+    const currentStage: RecoveryCase['currentStage'] = status === 'at_risk' ? 'detected'
+      : status === 'recovering' ? 'action_executing' : status;
+    const outcome = status === 'at_risk' || status === 'diagnosing' || status === 'recovering'
+      ? 'pending' : status;
+    const recoveredAmount = status === 'recovered' ? sub.amount : 0;
+    const updated = new Date(Date.parse(detected) + Math.min(age * 0.8, 0.25) * 86400000).toISOString();
 
     cases.push({
       id: generateId('CASE', 1001 + i),
@@ -245,8 +247,15 @@ function generateRecoveryCases(
       action: null,
       outcome,
       recoveredAmount,
-      timestamps: { detected },
-      timeline: [],
+      timestamps: { detected, completed: outcome === 'pending' ? undefined : updated },
+      timeline: [
+        { id: 'start', timestamp: detected, stage: 'detected', type: 'system',
+          title: 'Payment failed', description: FAILURE_REASON_LABELS[failureReason] },
+        ...(currentStage === 'detected' ? [] : [{
+          id: 'latest', timestamp: updated, stage: currentStage, type: 'system' as const,
+          title: 'Case ' + status, description: complianceReason,
+        } satisfies RecoveryCase['timeline'][number]]),
+      ],
     });
   }
 

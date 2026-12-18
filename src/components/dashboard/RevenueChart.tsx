@@ -1,126 +1,102 @@
-// ============================================================
-// RevivePay — Revenue Chart Component (FinTech Edition)
-// ============================================================
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { formatCurrencyFull } from '@/lib/utils';
+import type { dailyTotals } from '@/services/data-source/portfolio';
 
-import React, { useState } from 'react';
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer,
-} from 'recharts';
-import { cn } from '@/lib/utils';
-import type { RevenueChartData } from '@/types';
+type Days = ReturnType<typeof dailyTotals>;
+const measures = ['recovered', 'atRisk'] as const;
 
-interface RevenueChartProps {
-  data: RevenueChartData[];
-  className?: string;
+// Horizontal tangents at the samples keep the curve inside the reported range.
+export function curve(values: number[], max: number, width: number, height: number) {
+  const step = width / Math.max(1, values.length - 1);
+  const y = (i: number) => height - height * values[i] / max;
+  let path = 'M 0 ' + y(0);
+  for (let i = 1; i < values.length; i++) {
+    const x = i * step;
+    path += ' C ' + [x - step * .55, y(i - 1), x - step * .45, y(i), x, y(i)].join(' ');
+  }
+  return path;
 }
 
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload) return null;
+function groupDays(days: Days, period: number) {
+  const size = period === 30 ? 3 : 1;
+  const points = [];
+  for (let start = days.length - period; start < days.length; start += size) {
+    const group = days.slice(start, start + size);
+    points.push({
+      date: group[0].date, range: size === 1 ? group[0].date : group[0].date + ' – ' + group[size - 1].date,
+      recovered: group.reduce((sum, d) => sum + d.recovered, 0),
+      atRisk: group.reduce((sum, d) => sum + d.atRisk, 0),
+    });
+  }
+  return points;
+}
+
+function axisStep(max: number) {
+  const unit = 10 ** Math.floor(Math.log10(Math.max(1, max) / 4));
+  return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(n => n * unit * 4 >= max) ?? 10) * unit;
+}
+
+export function RevenueChart({ days }: { days: Days }) {
+  const [period, setPeriod] = useState(30);
+  const [active, setActive] = useState<number | null>(null);
+  const points = groupDays(days, period);
+  const step = axisStep(Math.max(...points.flatMap(p => [p.recovered, p.atRisk])));
+  const top = step * 4;
+  const pos = (i: number) => 100 * i / (points.length - 1) + '%';
+  const tick = (n: number) => '₹' + (n >= 1000 ? +(n / 1000).toFixed(2) + 'k' : +n.toFixed(2));
+  const current = active === null ? null : points[active];
 
   return (
-    <div className="bg-card/95 backdrop-blur-md border border-border/80 rounded-xl shadow-lg p-3.5 min-w-[200px]">
-      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">{label}</p>
-      <div className="space-y-1.5">
-        {payload.map((entry: any, index: number) => (
-          <div key={index} className="flex items-center justify-between gap-4 text-xs">
-            <div className="flex items-center gap-2">
-              <div
-                className="w-2.5 h-2.5 rounded-full ring-2 ring-card"
-                style={{ backgroundColor: entry.color }}
-              />
-              <span className="text-muted-foreground font-medium">{entry.name}</span>
-            </div>
-            <span className="font-bold text-foreground tabular-nums">
-              ₹{(entry.value / 1000).toFixed(1)}K
-            </span>
-          </div>
-        ))}
+    <section className="panel trend">
+      <div className="panel-title">
+        <h2>Revenue trends</h2>
+        <label className="range-select">
+          <select aria-label="Revenue chart period" value={period} onChange={e => {setPeriod(+e.target.value); setActive(null);}}>
+            {[7, 14, 30].map(d => <option key={d} value={d}>Last {d} days</option>)}
+          </select>
+          <ChevronDown size={14} />
+        </label>
       </div>
-    </div>
-  );
-};
-
-export function RevenueChart({ data, className }: RevenueChartProps) {
-  const [range, setRange] = useState<'7d' | '30d' | '90d'>('30d');
-
-  const filteredData = range === '7d' ? data.slice(-7)
-    : range === '90d' ? data
-    : data.slice(-30);
-
-  return (
-    <div className={cn('p-1', className)}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div>
-          <h3 className="text-sm font-bold text-foreground tracking-tight">Revenue Trajectory</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Recurring revenue at risk vs. recovered settlements</p>
-        </div>
-        <div className="flex gap-1 bg-muted/60 rounded-lg p-1 border border-border/60 self-start sm:self-auto">
-          {(['7d', '30d', '90d'] as const).map(r => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={cn(
-                'px-3 py-1 text-xs font-semibold rounded-md transition-all',
-                range === r
-                  ? 'bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {r.toUpperCase()}
-            </button>
-          ))}
-        </div>
+      <div className="legend">
+        <span><i />Recovered</span><span><i />At risk</span>
+        {period === 30 && <small>3-day totals</small>}
       </div>
-
-      <ResponsiveContainer width="100%" height={290}>
-        <AreaChart data={filteredData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+      <div className={period === 7 ? "plot short-period" : "plot"} role="group" aria-label="Revenue by date" onMouseLeave={() => setActive(null)}>
+        {[0,1,2,3,4].map(i => <div className="grid-rule" key={i} style={{ bottom: i*25 + '%' }}><span>{tick(step*i)}</span></div>)}
+        <svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id="atRiskGradientFintech" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.25} />
-              <stop offset="95%" stopColor="#F59E0B" stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="recoveredGradientFintech" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-              <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+            <linearGradient id="wash" x2="0" y2="1">
+              <stop stopColor="var(--ink)" stopOpacity=".22" />
+              <stop offset="1" stopColor="var(--ink)" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border) / 0.7)" vertical={false} />
-          <XAxis
-            dataKey="date"
-            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-            tickLine={false}
-            axisLine={{ stroke: 'hsl(var(--border) / 0.8)' }}
-          />
-          <YAxis
-            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}K`}
-          />
-          <Tooltip content={<CustomTooltip />} />
-          <Area
-            type="monotone"
-            dataKey="atRisk"
-            name="Revenue At Risk"
-            stroke="#F59E0B"
-            strokeWidth={2}
-            fill="url(#atRiskGradientFintech)"
-            dot={false}
-            activeDot={{ r: 5, strokeWidth: 2, stroke: '#FFFFFF' }}
-          />
-          <Area
-            type="monotone"
-            dataKey="recovered"
-            name="Revenue Recovered"
-            stroke="#10B981"
-            strokeWidth={2.5}
-            fill="url(#recoveredGradientFintech)"
-            dot={false}
-            activeDot={{ r: 5, strokeWidth: 2, stroke: '#FFFFFF' }}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
+          {measures.map(key => {
+            const path = curve(points.map(p => p[key]), top, 600, 190);
+            return <g key={key}>
+              {key === 'recovered' && <path d={path + ' L600 190 H0 Z'} fill="url(#wash)" />}
+              <path d={path} fill="none" stroke={key === 'recovered' ? 'var(--ink)' : 'var(--sand)'}
+                strokeWidth={key === 'recovered' ? 2.7 : 2.1} vectorEffect="non-scaling-stroke"
+                strokeDasharray={key === 'atRisk' ? '5 5' : undefined} strokeLinecap="round" />
+            </g>;
+          })}
+        </svg>
+        {points.map((p,i) => <div key={i} className="datum" style={{ left: pos(i), width: 100/(points.length-1) + '%' }}>
+          <button onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onClick={() => setActive(i)}
+            onKeyDown={e => { if (e.key === 'Escape') setActive(null); }} onBlur={() => setActive(null)}
+            aria-label={p.range + ', recovered ' + formatCurrencyFull(p.recovered) + ', at risk ' + formatCurrencyFull(p.atRisk)} />
+          {(i === points.length - 1 || (i % (period === 7 ? 1 : 2) === 0 && i < points.length - 2)) &&
+            <small>{i === points.length - 1 ? days[days.length - 1].date : p.date}</small>}
+        </div>)}
+        {current && active !== null && <div className="plot-focus" style={{ left: pos(active) }}>
+          {measures.map(key => <i key={key} style={{ bottom: current[key] / top * 100 + '%' }} />)}
+          <div className="plot-tip" style={active >= points.length/2 ? {right: 10} : {left: 10}}>
+            <strong>{current.range}</strong>
+            <span>Recovered <b>{formatCurrencyFull(current.recovered)}</b></span>
+            <span>At risk <b>{formatCurrencyFull(current.atRisk)}</b></span>
+          </div>
+        </div>}
+      </div>
+    </section>
   );
 }

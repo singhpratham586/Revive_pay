@@ -11,7 +11,8 @@ export default function CompliancePage() {
   const { isLive } = useDataSource();
   const mockData = useMemo(() => generateMockData(), []);
   const [expandedRule, setExpandedRule] = useState<string | null>(null);
-  const [rules, setRules] = useState<any[]>(mockData.complianceRules);
+  const [rules, setRules] = useState<any[]>(isLive ? [] : mockData.complianceRules);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -19,7 +20,7 @@ export default function CompliancePage() {
       if (isMounted && res && res.length > 0) {
         setRules(res);
       }
-    }).catch(() => {});
+    }).catch(() => { if (isMounted) setFailed(true); });
 
     return () => {
       isMounted = false;
@@ -47,7 +48,8 @@ export default function CompliancePage() {
         </div>
       </div>
 
-      {/* KPIs */}
+      {failed && <p role="alert">Unable to load policy rules. Check the connection and your access.</p>}
+      {!isLive && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <KpiCard
           title="Compliance Violations"
@@ -78,6 +80,7 @@ export default function CompliancePage() {
         />
       </div>
 
+      )}
       {/* Architecture Vis */}
       <div className="bg-card p-5 sm:p-6 rounded-lg border border-border">
         <h2 className="text-sm font-semibold text-foreground mb-4">Financial Control Architecture</h2>
@@ -139,13 +142,13 @@ export default function CompliancePage() {
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-3 text-xs flex-shrink-0">
-                  <StatusBadge status={rule.status || 'active'} size="sm" />
+                  <StatusBadge status={rule.status || (rule.isActive ? 'active' : 'inactive')} size="sm" />
                   <span className="bg-muted text-muted-foreground px-2.5 py-0.5 rounded-md text-[11px] font-medium border border-border">
                     {rule.enforcement || rule.enforcementMode || 'AUTOMATIC'}
                   </span>
                   <div className="flex items-center gap-1.5 text-muted-foreground bg-muted/50 px-2 py-1 rounded border border-border">
                     <span className="font-bold text-destructive">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</span>
-                    <span className="text-[11px]">blocked today</span>
+                    <span className="text-[11px]">{isLive ? 'blocked' : 'blocked today'}</span>
                   </div>
                 </div>
               </div>
@@ -173,7 +176,7 @@ export default function CompliancePage() {
                         </div>
                       </div>
                       <div>
-                        <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Violations Blocked Today</span>
+                        <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">{isLive ? 'Actions blocked' : 'Violations Blocked Today'}</span>
                         <div className="text-2xl font-bold text-destructive">{rule.actionsBlockedToday || rule.actionsBlockedCount || 0}</div>
                       </div>
                     </div>
