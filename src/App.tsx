@@ -2,7 +2,7 @@
 // RevivePay — Main Application Entry
 // ============================================================
 
-import React from 'react';
+import { lazy } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
@@ -10,15 +10,16 @@ import { ThemeProvider } from '@/hooks/useTheme';
 
 import { OverviewPage } from '@/pages/OverviewPage';
 import { RecoveryCasesPage } from '@/pages/RecoveryCasesPage';
-import { SimulatorPage } from '@/pages/SimulatorPage';
 
 import SubscriptionsPage from '@/pages/SubscriptionsPage';
 import MandatesPage from '@/pages/MandatesPage';
 import AIDecisionsPage from '@/pages/AIDecisionsPage';
 import CompliancePage from '@/pages/CompliancePage';
 import AuditTrailPage from '@/pages/AuditTrailPage';
-import AnalyticsPage from '@/pages/AnalyticsPage';
 import SettingsPage from '@/pages/SettingsPage';
+
+const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage'));
+const SimulatorPage = lazy(() => import('@/pages/SimulatorPage').then(m => ({ default: m.SimulatorPage })));
 
 function App() {
   return (

@@ -15,6 +15,7 @@ import {
   NotificationChannel,
   NotificationStatus,
 } from '@prisma/client';
+import { computeAuditSignatureHash } from './modules/audit/utils/canonical-json';
 import { seed } from '../prisma/seed';
 
 describe('Phase 2 Database & Prisma Schema Verification', () => {
@@ -132,6 +133,12 @@ describe('Phase 2 Database & Prisma Schema Verification', () => {
   });
 
   describe('5. Audit Trail Hash Chain Integrity', () => {
+    it('uses the same signature format for seeded records and live verification', () => {
+      for (const record of seedData.auditLogs) {
+        expect(record.signatureHash).toBe(computeAuditSignatureHash(record));
+      }
+    });
+
     it('should chain previousHash correctly across audit events', () => {
       const logs = seedData.auditLogs;
       expect(logs[0].previousHash).toBe('0000000000000000000000000000000000000000000000000000000000000000');

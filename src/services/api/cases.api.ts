@@ -32,10 +32,9 @@ export interface RecoveryCaseDetailDto {
   paymentId: string;
   currentStage: string;
   status: string;
-  totalAttempts: number;
-  maxAttempts: number;
+  outcome?: string | null;
   recoveredAmountInPaise?: number | null;
-  failureReason: string;
+  failureReason?: string;
   diagnosedAt?: string | null;
   decidedAt?: string | null;
   complianceCheckedAt?: string | null;
@@ -51,6 +50,7 @@ export interface RecoveryCaseDetailDto {
     currency: string;
     status: string;
     failureCategory?: string | null;
+    failureReason?: string | null;
     subscription?: {
       id: string;
       planName: string;
@@ -79,10 +79,14 @@ export interface PaginatedCasesResponseDto {
 export async function listRecoveryCases(
   params?: RecoveryCaseQueryParams,
 ): Promise<PaginatedCasesResponseDto> {
-  const res = await apiClient.get<PaginatedCasesResponseDto>('/recovery/cases', {
+  const res = await apiClient.get<PaginatedCasesResponseDto | RecoveryCaseDetailDto[]>('/recovery/cases', {
     headers: tokenStorage.getAuthHeaders(),
     params: params as Record<string, any>,
   });
+  // Nest currently returns the whole organization as an array.
+  if (Array.isArray(res.data)) {
+    return { items: res.data, total: res.data.length, page: 1, limit: res.data.length, totalPages: 1 };
+  }
   return res.data;
 }
 

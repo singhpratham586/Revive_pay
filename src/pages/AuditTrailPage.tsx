@@ -14,6 +14,7 @@ export default function AuditTrailPage() {
   const [outcomeFilter, setOutcomeFilter] = useState('All');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [rawAuditLogs, setRawAuditLogs] = useState<any[]>([]);
+  const [failed, setFailed] = useState(false);
   const [verificationResult, setVerificationResult] = useState<any>(null);
 
   const mockData = useMemo(() => generateMockData(), []);
@@ -21,9 +22,10 @@ export default function AuditTrailPage() {
   useEffect(() => {
     let isMounted = true;
 
+    if (!isLive) return;
     Promise.all([
       dataSource.getAuditLogs({ limit: 100 }),
-      dataSource.verifyAuditChain(),
+      dataSource.verifyAuditChain().catch(() => null),
     ]).then(([logsRes, verifyRes]) => {
       if (isMounted) {
         if (logsRes && logsRes.items) {
@@ -33,7 +35,7 @@ export default function AuditTrailPage() {
           setVerificationResult(verifyRes);
         }
       }
-    }).catch(() => {});
+    }).catch(() => { if (isMounted) setFailed(true); });
 
     return () => {
       isMounted = false;
@@ -41,7 +43,7 @@ export default function AuditTrailPage() {
   }, [isLive]);
 
   const auditEventsList = useMemo(() => {
-    if (rawAuditLogs.length > 0) {
+    if (isLive) {
       return rawAuditLogs.map((log) => ({
         id: log.id,
         timestamp: log.timestamp,
@@ -53,7 +55,7 @@ export default function AuditTrailPage() {
         decision: log.action?.replace(/_/g, ' ') || 'Action Logged',
         rationale: log.rationale || 'Deterministic audit ledger entry',
         complianceRule: 'Statutory Policy',
-        outcome: log.action?.includes('BLOCKED') ? 'BLOCKED' : log.action?.includes('FAIL') ? 'FAILED' : 'APPROVED',
+        outcome: /RECOVERED|SETTLED/.test(log.action) ? 'RECOVERED' : log.action?.includes('BLOCKED') ? 'BLOCKED' : log.action?.includes('FAIL') ? 'FAILED' : log.action?.includes('APPROVED') ? 'APPROVED' : 'Logged',
         previousHash: log.previousHash as string | undefined,
         signatureHash: log.signatureHash as string | undefined,
       }));
@@ -63,7 +65,7 @@ export default function AuditTrailPage() {
       previousHash: undefined as string | undefined,
       signatureHash: undefined as string | undefined,
     }));
-  }, [rawAuditLogs, mockData.auditEvents]);
+  }, [isLive, rawAuditLogs, mockData.auditEvents]);
 
   const filteredEvents = useMemo(() => {
     return auditEventsList.filter(event => {
@@ -102,13 +104,13 @@ export default function AuditTrailPage() {
         <div className="flex items-center gap-2 mb-2">
           <span className={cn(
             "px-2.5 py-0.5 rounded-full text-xs font-semibold border",
-            verificationResult?.valid !== false
+            !isLive || !verificationResult ? "bg-muted text-muted-foreground" : verificationResult.valid
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
               : "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
           )}>
-            {verificationResult?.valid !== false
-              ? `Cryptographic Hash-Chain Valid (${verificationResult?.recordsChecked || filteredEvents.length} records verified)`
-              : `Tampering Detected: ${verificationResult?.reason || 'Hash mismatch'}`}
+            {!isLive ? 'Simulated audit events' : failed ? 'Audit records unavailable' : !verificationResult ? 'Verification unavailable' : verificationResult.valid
+              ? `Cryptographic Hash-Chain Valid (${verificationResult?.recordsChecked ?? filteredEvents.length} records verified)`
+              : `Verification failed · ${verificationResult?.reason || 'Hash mismatch'}`}
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex items-center gap-2">

@@ -25,7 +25,7 @@
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" />
   <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-  <img src="https://img.shields.io/badge/MongoDB_Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Prisma_ORM-2D3748?style=flat-square&logo=prisma&logoColor=white" alt="Prisma" />
   <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" />
   <img src="https://img.shields.io/badge/BullMQ-FF4088?style=flat-square&logo=buffer&logoColor=white" alt="BullMQ" />
@@ -130,7 +130,7 @@ flowchart TD
     end
 
     subgraph PERSISTENCE_TIER [" 💾 Persistence & Immutability Layer "]
-        MongoDb[("MongoDB Atlas Database<br/>Prisma Client ORM")]:::data
+        PostgreSQL[("PostgreSQL Database<br/>Prisma Client ORM")]:::data
         AuditLedger[("Cryptographic Audit Ledger<br/>SHA-256 Chained Hash Blocks")]:::data
         RedisCache[("Redis Memory Store<br/>Distributed Locks & Cache")]:::data
     end
@@ -164,9 +164,9 @@ flowchart TD
     ProviderAdapter -->|Success / Failure| StateMachine
 
     StateMachine --> AuditLedger
-    StateMachine --> MongoDb
+    StateMachine --> PostgreSQL
     IdempotentExec --> RedisCache
-    AuditLedger --> MongoDb
+    AuditLedger --> PostgreSQL
 ```
 
 ---
@@ -329,7 +329,7 @@ The **Policy Guard** acts as an impassable firewall between AI strategy recommen
 
 ## 🔗 Cryptographic Immutability & Audit Ledger
 
-Financial and compliance audits demand tamper-evident proof of every action. RevivePay maintains a **sequential SHA-256 hash-chained audit ledger** in MongoDB:
+Financial and compliance audits demand tamper-evident proof of every action. RevivePay maintains a **sequential SHA-256 hash-chained audit ledger** in PostgreSQL:
 
 $$\text{Hash}_n = \text{SHA-256}(\text{Hash}_{n-1} + \text{CaseId} + \text{Timestamp} + \text{Stage} + \text{Metadata})$$
 
@@ -351,7 +351,7 @@ $$\text{Hash}_n = \text{SHA-256}(\text{Hash}_{n-1} + \text{CaseId} + \text{Times
                                          └────────────────────────────────┘
 ```
 
-- **Independent Ledger Verifier**: Any auditor or regulator can call `GET /api/v1/audit-trail/verify` to re-traverse the cryptographic chain from the genesis block. If any record in MongoDB was manually modified, the hash mismatch is instantly pinpointed.
+- **Independent Ledger Verifier**: Any auditor or regulator can call `GET /api/v1/audit-trail/verify` to re-traverse the cryptographic chain from the genesis block. If any record in PostgreSQL was manually modified, the hash mismatch is instantly pinpointed.
 
 ---
 
@@ -371,7 +371,7 @@ RevivePay ships with an enterprise-grade React 18 UI configured to run in **Dual
                 │        REVIVEPAY DUAL-MODE SWITCHER       │
                 ├───────────────────────────────────────────┤
                 │  [●] LIVE BACKEND API                     │
-                │      Connects to NestJS + MongoDB Atlas   │
+                │      Connects to NestJS + PostgreSQL   │
                 │                                           │
                 │  [○] IN-BROWSER SIMULATOR                 │
                 │      Zero-backend, instant deterministic  │
@@ -379,18 +379,15 @@ RevivePay ships with an enterprise-grade React 18 UI configured to run in **Dual
                 └───────────────────────────────────────────┘
 ```
 
-### 🖥️ Dashboard Views Included
+### Dashboard views
 
-1. **📊 Executive Overview (`/`)**: Metric cards for Total At-Risk Revenue, Successfully Recovered ARR, Active Mandates, Policy Pass Rate, and Live Recovery Funnel.
-2. **📁 Recovery Cases (`/cases`)**: Filterable data table of active and resolved recovery incidents with real-time stage badges.
-3. **🧠 AI Strategy Room (`/ai-decisions`)**: Live Gemini strategy logs, reasoning breakdown, recommended retry windows, and fallback status.
-4. **🛡️ Statutory Compliance Center (`/compliance`)**: Real-time rule toggles, RBI limit thresholds, and violation inspection logs.
-5. **🔗 Cryptographic Audit Trail (`/audit-trail`)**: Visual block-chain view of immutable logs with one-click cryptographic verification.
-6. **📈 Recovery Analytics (`/analytics`)**: Funnel conversion charts, gateway error distribution, and retry window performance heatmaps.
-7. **🎮 Interactive Recovery Simulator (`/simulator`)**: Comprehensive sandbox allowing developers to inject failure payloads, step through the 8 stages manually, and test policy violations.
-8. **📑 Mandate Management (`/mandates`)**: UPI Autopay, e-NACH, and Debit Card recurring mandate health records.
-9. **💳 Subscription Management (`/subscriptions`)**: Customer recurring plan tiers and churn risk monitors.
-10. **⚙️ Workspace Settings (`/settings`)**: Multi-tenant organization configs, webhook secret keys, and notification channels.
+The root app starts with 500 simulated cases. Use the data selector at the bottom of the sidebar to sign in to the API. If the API is unavailable, the app shows an error. Signing out returns to the simulator.
+
+- **Overview** shows revenue, active cases, escalations, a recovery rate gauge and failure reasons. The chart groups cases by detection date. Its date range changes the chart only.
+- **Recovery cases** supports search, status filters, sorting, pagination and case details. Press `/` to search. The live API returns case identifiers instead of customer names.
+- **Analytics**, **Compliance** and **Audit trail** use API metrics, policy rules and audit records when connected. Audit verification runs on the backend.
+- **Simulator** steps through a failure scenario or processes a separate batch of 500 sample cases. It does not issue real charges.
+- **AI decisions**, **Subscriptions**, **Mandates** and **Settings** are demo previews in both modes.
 
 ---
 
@@ -401,7 +398,7 @@ revivepay/
 │
 ├── 📂 backend/                                # NestJS Modular Monolith API
 │   ├── 📂 prisma/
-│   │   ├── schema.prisma                     # MongoDB Atlas schema with ObjectIds
+│   │   ├── schema.prisma                     # PostgreSQL schema and relationships
 │   │   └── seed.ts                           # Deterministic seed script (42 mock records)
 │   ├── 📂 src/
 │   │   ├── 📂 common/                         # Global guards, interceptors, Prisma service
@@ -437,7 +434,7 @@ revivepay/
 │   └── 📂 types/                              # Strict TypeScript interfaces & Enums
 │
 ├── 📂 frontend2.0/                            # Standalone frontend distribution
-├── docker-compose.yml                         # Local Docker services (Redis + MongoDB)
+├── docker-compose.yml                         # Local Docker services (Redis + PostgreSQL)
 ├── tailwind.config.js                         # Design system colors, fonts, animations
 ├── vite.config.ts                             # Vite configuration & proxy routing
 └── README.md                                  # You are here!
@@ -447,113 +444,54 @@ revivepay/
 
 ## 🚀 Getting Started
 
-### Prerequisites
+### Start the dashboard
 
-Ensure the following runtimes are installed on your system:
-- **Node.js**: `v18.x` or higher
-- **npm** or **pnpm**
-- **MongoDB**: MongoDB Atlas connection string (or local MongoDB 7.0 replica set)
-- **Redis**: Redis 6+ (local or cloud instance like Upstash/Redis Cloud)
+Use Node.js 22 and npm. Run these commands at the repository root. The separate `frontend2.0` directory is a previous copy.
 
----
-
-### 1️⃣ Clone & Repository Setup
-
-```bash
+```sh
 git clone https://github.com/singhpratham586/Revive_pay.git
 cd Revive_pay
-```
-
----
-
-### 2️⃣ Backend Configuration & Startup
-
-```bash
-# Navigate to the backend directory
-cd backend
-
-# Install dependencies
-npm install
-
-# Configure environment variables
-cp .env.example .env
-```
-
-Ensure your `backend/.env` contains your MongoDB and Redis credentials:
-
-```ini
-PORT=4000
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
-
-# MongoDB Atlas or local replica set
-DATABASE_URL="mongodb+srv://<username>:<password>@cluster0.mongodb.net/revivepay_db?retryWrites=true&w=majority"
-REDIS_URL="redis://localhost:6379"
-
-# Security & Secrets
-JWT_SECRET=dev_jwt_access_secret_revivepay_2026
-JWT_REFRESH_SECRET=dev_jwt_refresh_secret_revivepay_2026
-GEMINI_API_KEY=your_gemini_api_key_here
-```
-
-Sync database schema & seed initial test dataset:
-
-```bash
-# Push Prisma schema to MongoDB Atlas
-npm run prisma:migrate
-
-# Seed 42 relational test records (Users, Subscriptions, Mandates, Cases)
-npx ts-node prisma/seed.ts
-
-# Start backend in development watch mode
-npm run start:dev
-```
-
-Backend endpoints will be available at:
-- **API Base**: `http://localhost:4000/api/v1`
-- **Swagger Documentation**: `http://localhost:4000/api/docs`
-- **Health Check**: `http://localhost:4000/api/v1/health`
-
----
-
-### 3️⃣ Frontend Configuration & Startup
-
-Open a second terminal in the project root:
-
-```bash
-# In the project root directory
-npm install
-
-# Configure environment variables
-cp .env.example .env
-```
-
-```ini
-# Root .env configuration
-VITE_API_URL=http://localhost:4000/api/v1
-VITE_DATA_SOURCE_MODE=LIVE_BACKEND
-```
-
-Start Vite development server:
-
-```bash
+npm ci
 npm run dev
 ```
 
-The UI dashboard will open instantly at:
-👉 **`http://localhost:5173`**
+Open [localhost:5173](http://localhost:5173). The simulator needs no database or API keys. Use `npm run build` to check TypeScript and create a production bundle.
+
+### Run the optional local API
+
+The API uses PostgreSQL and Redis. With Docker running, start the bundled services from the root. Alternatively point `DATABASE_URL` and `REDIS_URL` in `backend/.env` to local PostgreSQL 16 and Redis 7 instances.
+
+```sh
+docker compose up -d postgres redis
+cd backend
+npm ci
+cp .env.example .env
+```
+
+In `backend/.env`, set unique local values for `JWT_SECRET` and `JWT_REFRESH_SECRET`. To use the three demo accounts, set `SEED_DEMO_PASSWORD` to a local test password. Keep these values out of version control. Use a disposable development database because the seed and database tests write sample records.
+
+```sh
+npm run prisma:generate
+npx prisma migrate deploy
+node --env-file=.env -r ts-node/register prisma/seed.ts
+npm run start:dev
+```
+
+The [health endpoint](http://localhost:4000/api/v1/health) checks connectivity. [Swagger](http://localhost:4000/api/docs) lists the API routes. For a compiled server, run `npm run build` then `npm run start:prod` in `backend`.
+
+The default frontend API base is `http://localhost:4000/api/v1`. To override it or start in live mode, copy the root `.env.example` to `.env`, set `VITE_API_URL` or `VITE_DATA_SOURCE_MODE=LIVE_BACKEND` and restart Vite.
 
 ---
 
 ## 🔐 Pre-Seeded Test Credentials
 
-When testing the dashboard in **LIVE_BACKEND** mode, sign in using any of the seeded enterprise accounts:
+| Role | Email |
+| --- | --- |
+| Admin | `admin@acmesaas.in` |
+| Operator | `aarav@acmesaas.in` |
+| Auditor | `priya@acmesaas.in` |
 
-| Role | Email | Password | Permissions & Scope |
-|:---|:---|:---|:---|
-| **ADMIN** | `admin@acmesaas.in` | `AdminPass@123` | Full access: trigger recoveries, modify policy rules, manage users |
-| **OPERATOR** | `aarav@acmesaas.in` | `AdminPass@123` | Case triage, manual retry execution, simulation runner |
-| **AUDITOR** | `priya@acmesaas.in` | `AdminPass@123` | Read-only compliance review, cryptographic audit ledger verification |
+All three use the local password set before seeding. Without it, new accounts receive a random password and existing passwords stay unchanged. To set a password later, set the variable and rerun the seed on your local demo database.
 
 ---
 
@@ -561,7 +499,7 @@ When testing the dashboard in **LIVE_BACKEND** mode, sign in using any of the se
 
 | Method | Endpoint | Description | Access Level |
 |:---|:---|:---|:---|
-| `GET` | `/api/v1/health` | Service health & MongoDB / Redis ping | Public |
+| `GET` | `/api/v1/health` | Service health & PostgreSQL / Redis ping | Public |
 | `POST` | `/api/v1/auth/login` | Authenticate tenant user & obtain JWT pair | Public |
 | `POST` | `/api/v1/webhooks/:provider` | Ingest gateway webhook (`payment.failed`) | Gateway Signature |
 | `GET` | `/api/v1/recovery/cases` | List paginated recovery cases with filters | Authenticated |

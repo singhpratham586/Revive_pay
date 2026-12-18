@@ -1,154 +1,60 @@
-// ============================================================
-// RevivePay — Central Data Source Implementation
-// ============================================================
-
 import { apiConfig } from '../api/config';
 import { getDashboardAnalytics } from '../api/analytics.api';
-import { listRecoveryCases, RecoveryCaseQueryParams } from '../api/cases.api';
+import { listRecoveryCases } from '../api/cases.api';
 import { listPolicyRules } from '../api/compliance.api';
 import { listAuditLogs, verifyAuditChain, AuditQueryDto } from '../api/audit.api';
 import { generateMockData } from '@/data/mockData';
-import { DashboardOverviewData } from './types';
+import { formatCurrencyFull } from '@/lib/utils';
+import { liveCase, sampleCase, summarize } from './portfolio';
+import type { DashboardOverviewData } from './types';
 
-class DataSourceService {
-  /**
-   * Fetches unified dashboard overview either from live NestJS backend or simulator
-   */
+// Keep failed or empty API responses distinct from the simulator dataset.
+export const dataSource = {
   async getDashboardOverview(): Promise<DashboardOverviewData> {
-    const mock = generateMockData();
-
     if (apiConfig.isLiveMode()) {
-      try {
-        const overview = await getDashboardAnalytics();
-
-        return {
-          revenueAtRiskFormatted: overview.revenueAtRiskFormatted,
-          revenueRecoveredFormatted: overview.revenueRecoveredFormatted,
-          revenueAtRiskPaise: overview.revenueAtRiskPaise,
-          revenueRecoveredPaise: overview.revenueRecoveredPaise,
-          recoveryRate: overview.recoveryRate,
-          complianceViolations: overview.complianceViolations,
-          activeRecoveryCases: overview.inProgressCases,
-          humanEscalations: overview.escalatedCases,
-          totalRecoveryCases: overview.totalRecoveryCases,
-          recoveredCases: overview.recoveredCases,
-          duplicateExecutionsPrevented: overview.duplicateExecutionsPrevented,
-          revenueChartData: mock.revenueChartData,
-          failureBreakdown: mock.failureBreakdown,
-          recoveryActionData: mock.recoveryActionData,
-          activityFeed: mock.activityFeed,
-          agentHealth: mock.agentHealth,
-        };
-      } catch (err) {
-        // Fall back to simulator if backend network call fails
-        console.warn('[DataSource] Backend call failed, falling back to simulator mock data:', err);
-      }
+      const data = await getDashboardAnalytics();
+      return {
+        ...data, activeRecoveryCases: data.inProgressCases, humanEscalations: data.escalatedCases,
+        revenueChartData: [], failureBreakdown: [], recoveryActionData: [], activityFeed: [], agentHealth: [],
+      };
     }
-
-    // SIMULATOR MODE
-    return {
-      revenueAtRiskFormatted: '₹4.20L',
-      revenueRecoveredFormatted: '₹2.80L',
-      revenueAtRiskPaise: 42000000,
-      revenueRecoveredPaise: 28000000,
-      recoveryRate: 66.7,
-      complianceViolations: 0,
-      activeRecoveryCases: 500,
-      humanEscalations: 40,
-      totalRecoveryCases: 500,
-      recoveredCases: 334,
-      duplicateExecutionsPrevented: 3,
-      revenueChartData: mock.revenueChartData,
-      failureBreakdown: mock.failureBreakdown,
-      recoveryActionData: mock.recoveryActionData,
-      activityFeed: mock.activityFeed,
-      agentHealth: mock.agentHealth,
-    };
-  }
-
-  /**
-   * Retrieves recovery cases from active data source
-   */
-  async getRecoveryCases(params?: RecoveryCaseQueryParams) {
-    if (apiConfig.isLiveMode()) {
-      try {
-        return await listRecoveryCases(params);
-      } catch (err) {
-        console.warn('[DataSource] Failed to fetch live cases, using simulator cases:', err);
-      }
-    }
-
     const mock = generateMockData();
-    let cases = [...mock.cases];
-    if (params?.stage && params.stage !== 'all') {
-      cases = cases.filter((c) => c.currentStage.toLowerCase() === params.stage?.toLowerCase());
-    }
-
+    const totals = summarize(mock.cases.map(sampleCase));
     return {
-      items: cases,
-      total: cases.length,
-      page: params?.page || 1,
-      limit: params?.limit || 20,
-      totalPages: Math.ceil(cases.length / (params?.limit || 20)) || 1,
+      revenueAtRiskFormatted: formatCurrencyFull(totals.atRisk),
+      revenueRecoveredFormatted: formatCurrencyFull(totals.recovered),
+      revenueAtRiskPaise: totals.atRisk * 100, revenueRecoveredPaise: totals.recovered * 100,
+      recoveryRate: totals.rate, complianceViolations: 0, activeRecoveryCases: totals.active,
+      humanEscalations: totals.escalated, totalRecoveryCases: totals.total, recoveredCases: totals.settled,
+      duplicateExecutionsPrevented: 3, revenueChartData: mock.revenueChartData,
+      failureBreakdown: mock.failureBreakdown, recoveryActionData: mock.recoveryActionData,
+      activityFeed: mock.activityFeed, agentHealth: mock.agentHealth,
     };
-  }
+  },
 
-  /**
-   * Retrieves audit logs from active data source
-   */
+  async getRecoveryCases() {
+    if (!apiConfig.isLiveMode()) return generateMockData().cases.map(sampleCase);
+    const first = await listRecoveryCases();
+    const rows = first.items.map(liveCase);
+    for (let page = 2; page <= first.totalPages; page++) {
+      const next = await listRecoveryCases({ page });
+      rows.push(...next.items.map(liveCase));
+    }
+    return rows;
+  },
+
   async getAuditLogs(query?: AuditQueryDto) {
-    if (apiConfig.isLiveMode()) {
-      try {
-        return await listAuditLogs(query);
-      } catch (err) {
-        console.warn('[DataSource] Failed to fetch live audit logs, using simulator audit:', err);
-      }
-    }
+    if (apiConfig.isLiveMode()) return listAuditLogs(query);
+    const items = generateMockData().auditEvents;
+    return { items, total: items.length, page: 1, limit: items.length, totalPages: 1 };
+  },
 
-    const mock = generateMockData();
-    return {
-      items: mock.auditEvents,
-      total: mock.auditEvents.length,
-      page: query?.page || 1,
-      limit: query?.limit || 20,
-      totalPages: Math.ceil(mock.auditEvents.length / (query?.limit || 20)) || 1,
-    };
-  }
-
-  /**
-   * Retrieves policy rules from active data source
-   */
   async getPolicyRules() {
-    if (apiConfig.isLiveMode()) {
-      try {
-        return await listPolicyRules();
-      } catch (err) {
-        console.warn('[DataSource] Failed to fetch live policy rules, using simulator rules:', err);
-      }
-    }
+    return apiConfig.isLiveMode() ? listPolicyRules() : generateMockData().complianceRules;
+  },
 
-    return generateMockData().complianceRules;
-  }
-
-  /**
-   * Verifies cryptographic audit chain
-   */
   async verifyAuditChain() {
-    if (apiConfig.isLiveMode()) {
-      try {
-        return await verifyAuditChain();
-      } catch (err) {
-        console.warn('[DataSource] Failed to verify live audit chain:', err);
-      }
-    }
-
-    return {
-      valid: true,
-      organizationId: 'simulated_org_demo',
-      recordsChecked: generateMockData().auditEvents.length,
-      verifiedAt: new Date().toISOString(),
-    };
-  }
-}
-
-export const dataSource = new DataSourceService();
+    if (apiConfig.isLiveMode()) return verifyAuditChain();
+    return null;
+  },
+};

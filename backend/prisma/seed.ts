@@ -17,13 +17,12 @@ import {
   NotificationChannel,
   NotificationStatus,
 } from '@prisma/client';
+import { GENESIS_HASH } from '../src/modules/audit/audit.constants';
+import { computeAuditSignatureHash } from '../src/modules/audit/utils/canonical-json';
+import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
-
-function computeHash(data: string): string {
-  return crypto.createHash('sha256').update(data).digest('hex');
-}
 
 export async function seed() {
   console.log('🌱 Starting RevivePay Phase 2 Database Seeding...');
@@ -37,13 +36,17 @@ export async function seed() {
   };
 
   // 2. Users (3 RBAC profiles)
+  // A local-only opt-in lets developers sign in without publishing a shared password.
+  const passwordHash = process.env.SEED_DEMO_PASSWORD
+    ? await bcrypt.hash(process.env.SEED_DEMO_PASSWORD, 10)
+    : await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
   const users = [
     {
       id: 'usr_admin_01',
       organizationId: org.id,
       email: 'admin@acmesaas.in',
       fullName: 'Pratham Singh Bisht',
-      passwordHash: '$2b$10$Ppm32g.09dPuwzCn8yzxOD07JS1LA3P9qSg4yHR7oSw.tkf20aQu',
+      passwordHash,
       role: UserRole.ADMIN,
     },
     {
@@ -51,7 +54,7 @@ export async function seed() {
       organizationId: org.id,
       email: 'aarav@acmesaas.in',
       fullName: 'Aarav Sharma',
-      passwordHash: '$2b$10$Ppm32g.09dPuwzCn8yzxOD07JS1LA3P9qSg4yHR7oSw.tkf20aQu',
+      passwordHash,
       role: UserRole.OPERATOR,
     },
     {
@@ -59,7 +62,7 @@ export async function seed() {
       organizationId: org.id,
       email: 'priya@acmesaas.in',
       fullName: 'Priya Nair',
-      passwordHash: '$2b$10$Ppm32g.09dPuwzCn8yzxOD07JS1LA3P9qSg4yHR7oSw.tkf20aQu',
+      passwordHash,
       role: UserRole.AUDITOR,
     },
   ];
@@ -305,7 +308,7 @@ export async function seed() {
       id: 'case_rec_03',
       organizationId: org.id,
       paymentId: 'pay_failed_opted_out_04',
-      currentStage: RecoveryStage.COMPLIANCE_CHECK,
+      currentStage: RecoveryStage.STOPPED,
       status: RecoveryCaseStatus.STOPPED,
       recoveredAmountInPaise: 0,
       outcome: 'STOPPED',
@@ -459,21 +462,7 @@ export async function seed() {
   ];
 
   // 12. Audit Logs (Tamper-Evident Hash Chain)
-  const genesisHash = '0000000000000000000000000000000000000000000000000000000000000000';
-  
-  const audit1Data = `${genesisHash}:${org.id}:case_rec_01:CASE_DETECTED:SYSTEM_INGESTOR:2026-08-31T06:00:00Z`;
-  const hash1 = computeHash(audit1Data);
-
-  const audit2Data = `${hash1}:${org.id}:case_rec_01:AI_STRATEGY_GENERATED:AI_AGENT:2026-08-31T06:01:00Z`;
-  const hash2 = computeHash(audit2Data);
-
-  const audit3Data = `${hash2}:${org.id}:case_rec_01:POLICY_APPROVED:POLICY_GUARD:2026-08-31T06:02:00Z`;
-  const hash3 = computeHash(audit3Data);
-
-  const audit4Data = `${hash3}:${org.id}:case_rec_01:RECOVERY_SETTLED:SYSTEM_EXECUTOR:2026-08-31T08:30:05Z`;
-  const hash4 = computeHash(audit4Data);
-
-  const auditLogs = [
+  const auditEntries = [
     {
       id: 'aud_01',
       organizationId: org.id,
@@ -482,8 +471,6 @@ export async function seed() {
       action: 'CASE_DETECTED',
       rationale: 'Inbound webhook parsed payment failure BAD_REQUEST_INSUFFICIENT_FUNDS',
       metadata: { gateway: 'razorpay', amount: 249900 },
-      previousHash: genesisHash,
-      signatureHash: hash1,
       timestamp: new Date('2026-08-31T06:00:00Z'),
     },
     {
@@ -494,8 +481,6 @@ export async function seed() {
       action: 'AI_STRATEGY_GENERATED',
       rationale: 'Diagnosed temporary payroll liquidity delay; proposed T+18h window',
       metadata: { confidence: 0.87, strategy: 'DELAYED_RETRY_PAYDAY_WINDOW' },
-      previousHash: hash1,
-      signatureHash: hash2,
       timestamp: new Date('2026-08-31T06:01:00Z'),
     },
     {
@@ -506,8 +491,6 @@ export async function seed() {
       action: 'POLICY_APPROVED',
       rationale: 'Evaluated 5 compliance rules: All statutory criteria satisfied (Attempt 2/3)',
       metadata: { verdict: 'APPROVED', regulatoryCode: 'RBI/2021-22/e-Mandate-Sec4' },
-      previousHash: hash2,
-      signatureHash: hash3,
       timestamp: new Date('2026-08-31T06:02:00Z'),
     },
     {
@@ -518,11 +501,17 @@ export async function seed() {
       action: 'RECOVERY_SETTLED',
       rationale: 'Dispatched retry with idempotency key idemp_revive_8f29e102_att_1. Settlement confirmed.',
       metadata: { recoveredAmount: 249900, gatewayRef: 'rzp_settle_992810' },
-      previousHash: hash3,
-      signatureHash: hash4,
       timestamp: new Date('2026-08-31T08:30:05Z'),
     },
   ];
+
+  let previousHash = GENESIS_HASH;
+  const auditLogs = auditEntries.map(entry => {
+    const signatureHash = computeAuditSignatureHash({ ...entry, previousHash });
+    const record = { ...entry, previousHash, signatureHash };
+    previousHash = signatureHash;
+    return record;
+  });
 
   // 13. Webhook Events
   const webhookEvents = [
@@ -583,7 +572,7 @@ export async function seed() {
   for (const u of users) {
     await prisma.user.upsert({
       where: { id: u.id },
-      update: u,
+      update: { ...u, passwordHash: process.env.SEED_DEMO_PASSWORD ? u.passwordHash : undefined },
       create: u,
     });
   }
