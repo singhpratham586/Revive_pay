@@ -1,6 +1,7 @@
 import {
   Injectable,
   UnauthorizedException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service';
@@ -59,7 +60,10 @@ export class WebhookIngestionService {
       dto.payload,
     );
 
-    if (dedup.isDuplicate) {
+    // A previous delivery may have persisted the event before Redis went offline.
+    // Redeliveries can resume only their own unprocessed event.
+    const event = dedup.event;
+    if (dedup.isDuplicate && (event.processed !== false || event.organizationId !== organizationId)) {
       return {
         accepted: true,
         duplicate: true,
@@ -70,10 +74,11 @@ export class WebhookIngestionService {
 
     // 4. Secure event routing
     try {
-      await this.routeEvent(dto.eventType, dto.payload, organizationId);
-      await this.deduplicationService.markProcessed(dedup.event.id);
+      await this.routeEvent(event.eventType, event.payload as Record<string, any>, organizationId);
+      await this.deduplicationService.markProcessed(event.id);
     } catch (err: any) {
       this.logger.warn(`Error processing webhook event '${dto.eventId}': ${err.message}`);
+      throw new ServiceUnavailableException('Webhook processing incomplete. Retry delivery.');
     }
 
     return {
@@ -102,15 +107,17 @@ export class WebhookIngestionService {
         where: { id: paymentId, organizationId },
       });
 
-      if (payment) {
-        await this.prisma.payment.update({
-          where: { id: payment.id },
+      if (payment && payment.status !== PaymentStatus.SUCCESS) {
+        const updated = await this.prisma.payment.updateMany({
+          where: { id: payment.id, organizationId, status: { not: PaymentStatus.SUCCESS } },
           data: {
             status: PaymentStatus.FAILED,
             gatewayErrorCode: payload.errorCode || 'GATEWAY_DECLINED',
             failureReason: payload.failureReason || 'Declined by card switch',
           },
         });
+
+        if (!updated.count) return;
 
         // Check if a recovery case exists, or create if missing
         let recCase = await this.prisma.recoveryCase.findUnique({

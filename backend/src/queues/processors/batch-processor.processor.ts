@@ -37,28 +37,19 @@ export class BatchProcessorProcessor implements OnModuleInit {
     let enqueuedCount = 0;
     let skippedCount = 0;
 
-    for (const caseId of caseIds) {
-      try {
-        const recoveryCase = await this.prisma.recoveryCase.findFirst({
-          where: { id: caseId, organizationId },
-        });
-
-        if (recoveryCase) {
-          await this.queueService.enqueueEvaluation({
-            caseId,
-            organizationId,
-            paymentId: recoveryCase.paymentId,
-            correlationId,
-            createdAt: Date.now(),
-          });
-          enqueuedCount++;
-        } else {
-          skippedCount++;
-        }
-      } catch (err: any) {
-        this.logger.warn(`Failed to enqueue case '${caseId}' in batch: ${err.message}`);
+    for (const caseId of new Set(caseIds)) {
+      const recoveryCase = await this.prisma.recoveryCase.findFirst({
+        where: { id: caseId, organizationId },
+      });
+      if (!recoveryCase) {
         skippedCount++;
+        continue;
       }
+      // Let transient failures reach BullMQ so it retries the batch.
+      await this.queueService.enqueueEvaluation({
+        caseId, organizationId, paymentId: recoveryCase.paymentId, correlationId, createdAt: Date.now(),
+      });
+      enqueuedCount++;
     }
 
     return {

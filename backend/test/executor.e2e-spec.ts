@@ -142,7 +142,10 @@ describe('Executor & Webhook Pipeline (e2e)', () => {
             webhookEventsDb.set(key, record);
             return record;
           }),
-          update: jest.fn(async ({ data }) => data),
+          update: jest.fn(async ({ where, data }) => {
+            const event = [...webhookEventsDb.values()].find(event => event.id === where.id);
+            return Object.assign(event, data);
+          }),
         },
         auditLog: {
           findFirst: jest.fn().mockResolvedValue(null),
@@ -151,6 +154,7 @@ describe('Executor & Webhook Pipeline (e2e)', () => {
         payment: {
           findFirst: jest.fn().mockResolvedValue({ id: 'pay_01', organizationId: mockOrgId, amountInPaise: 249900 }),
           update: jest.fn().mockResolvedValue({ id: 'pay_01' }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
       })
       .overrideProvider(RedisService)

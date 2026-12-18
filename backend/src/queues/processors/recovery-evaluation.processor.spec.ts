@@ -61,7 +61,7 @@ describe('RecoveryEvaluationProcessor (Unit Tests)', () => {
                 if (where.id === 'case_rec_term_01') return mockTerminalCase;
                 return null;
               }),
-              update: jest.fn(async ({ data }) => ({ ...mockActiveCase, ...data })),
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
             },
           },
         },
@@ -90,7 +90,7 @@ describe('RecoveryEvaluationProcessor (Unit Tests)', () => {
         {
           provide: RetrySchedulerService,
           useValue: {
-            scheduleRetry: jest.fn().mockResolvedValue('retry:case_rec_01:1'),
+            scheduleRetry: jest.fn().mockResolvedValue('retry-org_acme_01-case_rec_01-1'),
           },
         },
       ],
@@ -106,7 +106,7 @@ describe('RecoveryEvaluationProcessor (Unit Tests)', () => {
 
   it('Req 9-10: Stale Job Protection — safely discards jobs for terminal/recovered cases', async () => {
     const mockJob: any = {
-      id: 'eval:case_rec_term_01',
+      id: 'eval-org_acme_01-case_rec_term_01',
       data: {
         caseId: 'case_rec_term_01',
         organizationId: mockOrgId,
@@ -122,7 +122,7 @@ describe('RecoveryEvaluationProcessor (Unit Tests)', () => {
 
   it('Req 11-13: Full Evaluation Pipeline — Diagnosis, Policy Guard approval, and Scheduled Retry', async () => {
     const mockJob: any = {
-      id: 'eval:case_rec_01',
+      id: 'eval-org_acme_01-case_rec_01',
       data: {
         caseId: 'case_rec_01',
         organizationId: mockOrgId,
@@ -138,6 +138,19 @@ describe('RecoveryEvaluationProcessor (Unit Tests)', () => {
     expect(retryScheduler.scheduleRetry).toHaveBeenCalled();
   });
 
+  it('resumes an interrupted scheduling attempt from compliance without rewinding stages', async () => {
+    (prisma.recoveryCase.findFirst as jest.Mock).mockResolvedValueOnce({
+      ...mockActiveCase, currentStage: RecoveryStage.COMPLIANCE_CHECK,
+    });
+    const job = { data: { caseId: mockActiveCase.id, organizationId: mockOrgId } };
+    expect((await processor.process(job as any)).actionTaken).toBe('SCHEDULED_RETRY');
+    expect(prisma.recoveryCase.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.recoveryCase.updateMany).toHaveBeenCalledWith({
+      where: { id: mockActiveCase.id, organizationId: mockOrgId, currentStage: RecoveryStage.COMPLIANCE_CHECK },
+      data: expect.objectContaining({ currentStage: RecoveryStage.ACTION_SCHEDULED, status: 'RECOVERING' }),
+    });
+  });
+
   it('Req 14: Policy Blocked Pipeline — Escalates case when Policy Guard rejects action', async () => {
     jest.spyOn(policyGuardService, 'evaluateProposal').mockResolvedValueOnce({
       verdict: PolicyVerdict.BLOCKED,
@@ -146,7 +159,7 @@ describe('RecoveryEvaluationProcessor (Unit Tests)', () => {
     } as any);
 
     const mockJob: any = {
-      id: 'eval:case_rec_01',
+      id: 'eval-org_acme_01-case_rec_01',
       data: {
         caseId: 'case_rec_01',
         organizationId: mockOrgId,

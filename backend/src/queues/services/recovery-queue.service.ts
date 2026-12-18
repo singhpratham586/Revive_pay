@@ -13,6 +13,12 @@ import {
   BatchProcessJobPayload,
 } from '../queue.types';
 
+// BullMQ reserves ':' for Redis keys. Encode each segment before joining so
+// two tenants or identifiers containing separators cannot share a job.
+function jobKey(kind: string, ...parts: (string | number)[]): string {
+  return [kind, ...parts.map(part => encodeURIComponent(part).replace(/-/g, '%2D'))].join('-');
+}
+
 @Injectable()
 export class RecoveryQueueService {
   private readonly logger = new Logger(RecoveryQueueService.name);
@@ -23,8 +29,8 @@ export class RecoveryQueueService {
    * Enqueues an initial recovery evaluation job with deterministic deduplication key
    */
   async enqueueEvaluation(payload: RecoveryEvaluationJobPayload): Promise<string> {
-    const queue = this.queueFactory.getOrCreateQueue(RECOVERY_EVALUATION_QUEUE);
-    const jobId = `eval:${payload.caseId}`;
+    const queue = await this.queueFactory.getOrCreateQueue(RECOVERY_EVALUATION_QUEUE);
+    const jobId = jobKey('eval', payload.organizationId, payload.caseId);
 
     const job = await queue.add('evaluate-recovery-case', payload, {
       jobId,
@@ -44,8 +50,8 @@ export class RecoveryQueueService {
     payload: ScheduledRetryJobPayload,
     delayMs: number,
   ): Promise<string> {
-    const queue = this.queueFactory.getOrCreateQueue(SCHEDULED_RETRY_QUEUE);
-    const jobId = `retry:${payload.caseId}:${payload.attemptNumber}`;
+    const queue = await this.queueFactory.getOrCreateQueue(SCHEDULED_RETRY_QUEUE);
+    const jobId = jobKey('retry', payload.organizationId, payload.caseId, payload.attemptNumber);
 
     const job = await queue.add('execute-scheduled-retry', payload, {
       jobId,
@@ -66,8 +72,8 @@ export class RecoveryQueueService {
     payload: CooldownTimerJobPayload,
     delayMs: number,
   ): Promise<string> {
-    const queue = this.queueFactory.getOrCreateQueue(COOLDOWN_TIMER_QUEUE);
-    const jobId = `cooldown:${payload.caseId}:${payload.attemptNumber}`;
+    const queue = await this.queueFactory.getOrCreateQueue(COOLDOWN_TIMER_QUEUE);
+    const jobId = jobKey('cooldown', payload.organizationId, payload.caseId, payload.attemptNumber);
 
     const job = await queue.add('expire-cooldown-timer', payload, {
       jobId,
@@ -85,8 +91,8 @@ export class RecoveryQueueService {
    * Enqueues a batch recovery processing job
    */
   async enqueueBatch(payload: BatchProcessJobPayload): Promise<string> {
-    const queue = this.queueFactory.getOrCreateQueue(BATCH_PROCESSOR_QUEUE);
-    const jobId = `batch:${payload.batchId}`;
+    const queue = await this.queueFactory.getOrCreateQueue(BATCH_PROCESSOR_QUEUE);
+    const jobId = jobKey('batch', payload.organizationId, payload.batchId);
 
     const job = await queue.add('process-case-batch', payload, {
       jobId,

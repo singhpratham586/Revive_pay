@@ -71,9 +71,9 @@ RevivePay introduces a **non-negotiable architectural invariant**:
 | :--- | :--- | :--- |
 | **🤖 Hybrid AI Decision Engine** | Real-time recovery synthesis using Google Gemini 2.0 with a fallback deterministic heuristics matrix | Continuous sub-50ms synthesis even under API downtime |
 | **🛡️ Deterministic Policy Guard** | Hardcoded, non-overridable validation of 5 statutory RBI e-Mandate circular requirements | Zero regulatory breach risk; AI cannot bypass rules |
-| **🔒 Idempotent Recovery Executor** | SHA-256 cryptographically derived idempotency keys with distributed lock guards | Zero double-debit guarantee across distributed workers |
+| **🔒 Idempotent Recovery Executor** | PostgreSQL reserves a unique key for each attempt | Duplicate keys cannot create a second attempt |
 | **🔗 Hash-Chained Audit Ledger** | Cryptographic blockchain-like sequential block hashing (`prevHash` + `currentHash`) | Mathematically tamper-evident audit trail |
-| **⏳ Asynchronous Retry Queue** | Distributed Redis + BullMQ workers with exponential backoff and jitter | Resilient handling of peak webhook spikes |
+| **⏳ Asynchronous Retry Queue** | Redis and BullMQ workers with exponential backoff | Resilient handling of peak webhook spikes |
 | **🎛️ Dual-Mode UI Dashboard** | One-click toggle between **Live Backend Mode** (NestJS REST API) and **In-Browser Simulator** | Seamless demoing, QA testing, and live operations |
 
 ---
@@ -103,7 +103,7 @@ flowchart TD
     subgraph API_TIER [" 🛡️ Security, Routing & Ingestion Layer "]
         API["NestJS API Gateway<br/>/api/v1 (REST + Swagger)"]:::gateway
         AuthModule["Auth & RBAC Guard<br/>(JWT Access + Refresh Session)"]:::gateway
-        WebhookIngest["Webhook Ingestor<br/>(SHA-256 Deduplication Filter)"]:::gateway
+        WebhookIngest["Webhook Ingestor<br/>(Provider and event ID)"]:::gateway
     end
 
     subgraph CORE_TIER [" ⚙️ Autonomous Recovery Orchestration Engine "]
@@ -120,19 +120,20 @@ flowchart TD
     subgraph QUEUE_TIER [" ⚡ Distributed Job Queues & Workers "]
         RedisQueue["Redis + BullMQ Queue Cluster"]:::queue
         EvalWorker["Evaluation Worker"]:::queue
-        RetryWorker["Scheduled Retry Worker<br/>(With Exponential Backoff + Jitter)"]:::queue
-        CooldownWorker["24h Cooldown Timer Worker"]:::queue
+        RetryWorker["Scheduled Retry Worker<br/>(Policy revalidation)"]:::queue
+        CooldownWorker["Cooldown Timer Worker"]:::queue
+        BatchWorker["Batch Worker"]:::queue
     end
 
     subgraph EXECUTION_TIER [" 🚀 Idempotent Execution Layer "]
-        IdempotentExec["Idempotent Recovery Executor<br/>(Distributed Lock Guard)"]:::exec
+        IdempotentExec["Idempotent Recovery Executor<br/>(Unique attempt key)"]:::exec
         ProviderAdapter["Payment Provider Abstraction<br/>(UPI Autopay / e-NACH / Card)"]:::exec
     end
 
     subgraph PERSISTENCE_TIER [" 💾 Persistence & Immutability Layer "]
         PostgreSQL[("PostgreSQL Database<br/>Prisma Client ORM")]:::data
         AuditLedger[("Cryptographic Audit Ledger<br/>SHA-256 Chained Hash Blocks")]:::data
-        RedisCache[("Redis Memory Store<br/>Distributed Locks & Cache")]:::data
+        RedisCache[("Redis job storage")]:::data
     end
 
     %% Direction of Flow Connections
@@ -141,7 +142,8 @@ flowchart TD
     SimTrigger -->|Mock Telemetry| API
 
     API --> AuthModule
-    WebhookIngest --> StateMachine
+    WebhookIngest --> RedisQueue
+    EvalWorker --> StateMachine
     AuthModule --> CaseService
     CaseService --> StateMachine
 
@@ -156,16 +158,18 @@ flowchart TD
     RedisQueue --> EvalWorker
     RedisQueue --> RetryWorker
     RedisQueue --> CooldownWorker
-
-    RetryWorker --> IdempotentExec
+    RedisQueue --> BatchWorker
+    RetryWorker -->|Policy approved| Ready[Awaiting explicit execution]
+    Ready -->|Authorized request| IdempotentExec
     IdempotentExec --> ProviderAdapter
-    ProviderAdapter -->|Direct Bank API| WebhookGateway
+    ProviderAdapter --> Sandbox[Sandbox payment provider]
 
     ProviderAdapter -->|Success / Failure| StateMachine
 
-    StateMachine --> AuditLedger
+    IdempotentExec --> AuditLedger
     StateMachine --> PostgreSQL
-    IdempotentExec --> RedisCache
+    RedisQueue --> RedisCache
+    IdempotentExec --> PostgreSQL
     AuditLedger --> PostgreSQL
 ```
 
@@ -202,7 +206,7 @@ flowchart LR
     S4 -->|Verdict: REJECTED / Max Retries| T_STP
     S4 -->|Verdict: High Value Threshold| T_ESC
 
-    S5 -->|Timer Elapses + Jitter| S6
+    S5 -->|Policy recheck and explicit execution| S6
     S6 -->|Webhook / API Status| S7
 
     S7 -->|Charge Confirmed| T_REC
@@ -236,6 +240,7 @@ sequenceDiagram
     participant AI as 🧠 Gemini AI Engine
     participant Guard as 🛡️ RBI Policy Guard
     participant Queue as ⚡ BullMQ / Redis
+    participant Operator as Operator
     participant Exec as 🚀 Idempotent Executor
     participant Audit as 🔗 Audit Ledger (SHA-256)
 
@@ -244,7 +249,6 @@ sequenceDiagram
     Gateway->>Ingest: Webhook (event: payment.failed, err: INSUFFICIENT_FUNDS)
     Ingest->>Ingest: Verify Signature & SHA-256 Deduplicate
     Ingest->>SM: Initialize Recovery Case [Stage: DETECTED]
-    SM->>Audit: Append Block (Event: DETECTED, PrevHash: H0)
 
     SM->>SM: Categorize Error [Stage: DIAGNOSING]
     SM->>AI: Request Optimal Recovery Strategy
@@ -255,19 +259,19 @@ sequenceDiagram
     Note over Guard: Check Retry Count (<3), Cooldown (24h), Mandate Active, Opt-Out False
     Guard-->>SM: Verdict: APPROVED (No statutory violations)
 
-    SM->>Queue: Dispatch Job (Delay: 24h + 120s Jitter) [Stage: ACTION_SCHEDULED]
-    SM->>Audit: Append Block (Event: ACTION_SCHEDULED, Hash: H1)
-
-    Note over Queue: Timer triggers after scheduled delay
-    Queue->>Exec: Execute Payment Attempt
-    Exec->>Exec: Acquire Distributed Lock & Compute Idempotency Key
-    Exec->>Gateway: POST /v1/payments/retry (IdempotencyKey: idemp_revive_8f29e102)
-    Gateway-->>Customer: Debited ₹2,499 successfully
-    Gateway-->>Exec: Status: SUCCESS (Charge verified)
-
-    Exec->>SM: Transition Case [Stage: RECOVERED]
-    SM->>Audit: Append Cryptographic Block (Status: RECOVERED, Hash: H2)
-    SM-->>Customer: 💬 WhatsApp / Email: Payment Successfully Renewed
+    SM->>Queue: Schedule the retry for the recommended window
+    Note over Queue: Timer expires
+    Queue->>Guard: Recheck policy
+    Guard-->>Queue: APPROVED
+    Note over Queue: READY_FOR_EXECUTION
+    Operator->>Guard: Request authorization for this case
+    Guard-->>Operator: Signed authorization
+    Operator->>Exec: Execute with authorization and idempotency key
+    Exec->>Exec: Reserve the unique attempt key in PostgreSQL
+    Exec->>Gateway: Simulate the sandbox retry
+    Gateway-->>Exec: SUCCESS
+    Exec->>SM: Transition case to RECOVERED
+    Exec->>Audit: Append RECOVERY_SUCCEEDED
 ```
 
 ---
@@ -280,8 +284,8 @@ sequenceDiagram
 | **2** | `DIAGNOSING` | Raw gateway error payload & telemetry | Categorizes failure into: `SOFT_INSUFFICIENT_FUNDS`, `SOFT_GATEWAY_TIMEOUT`, `HARD_REVOKED`, or `HARD_EXPIRED`. | `DECIDING`, `ESCALATED`, `STOPPED` |
 | **3** | `DECIDING` | Customer payment history & failure taxonomy | Invokes **Gemini 2.0 AI Engine** with strict JSON schema. If AI latency > 800ms, engages **Deterministic Fallback Matrix**. | `COMPLIANCE_CHECK`, `ESCALATED`, `STOPPED` |
 | **4** | `COMPLIANCE_CHECK`| Proposed AI strategy + Case Context | Deterministic evaluation of all 5 statutory rules. **Zero AI override allowed**. | `ACTION_SCHEDULED`, `ESCALATED`, `STOPPED` |
-| **5** | `ACTION_SCHEDULED`| Policy Verdict: `APPROVED` | Computes scheduled execution timestamp + randomized anti-thundering jitter (±120s) and enqueues into BullMQ. | `ACTION_EXECUTING`, `ESCALATED`, `STOPPED` |
-| **6** | `ACTION_EXECUTING`| Queue worker dequeues scheduled job | Acquires Redis distributed lock with TTL. Derives deterministic idempotency key. Dispatches to Payment Provider. | `VERIFYING`, `ESCALATED` |
+| **5** | `ACTION_SCHEDULED`| Policy Verdict: `APPROVED` | Schedules a BullMQ retry and checks policy again when the timer fires. | `ACTION_EXECUTING`, `ESCALATED`, `STOPPED` |
+| **6** | `ACTION_EXECUTING`| Authorized execution request | Reserves the idempotency key in PostgreSQL and calls the sandbox provider. | `VERIFYING`, `ESCALATED` |
 | **7** | `VERIFYING` | Direct provider callback or synchronous response | Polls or verifies authoritative payment confirmation from banking rails. | `RECOVERED`, `ESCALATED`, `DIAGNOSING` |
 | **8** | `RECOVERED` | Gateway verified `SUCCESS` | Emits recovery analytics, releases locks, sends customer receipt, and logs cryptographic audit record. | *Terminal State* |
 
@@ -462,7 +466,7 @@ Open [localhost:5173](http://localhost:5173). The simulator needs no database or
 The API uses PostgreSQL and Redis. With Docker running, start the bundled services from the root. Alternatively point `DATABASE_URL` and `REDIS_URL` in `backend/.env` to local PostgreSQL 16 and Redis 7 instances.
 
 ```sh
-docker compose up -d postgres redis
+docker compose up -d --wait postgres redis
 cd backend
 npm ci
 cp .env.example .env
@@ -480,6 +484,24 @@ npm run start:dev
 The [health endpoint](http://localhost:4000/api/v1/health) checks connectivity. [Swagger](http://localhost:4000/api/docs) lists the API routes. For a compiled server, run `npm run build` then `npm run start:prod` in `backend`.
 
 The default frontend API base is `http://localhost:4000/api/v1`. To override it or start in live mode, copy the root `.env.example` to `.env`, set `VITE_API_URL` or `VITE_DATA_SOURCE_MODE=LIVE_BACKEND` and restart Vite.
+
+### Verify Redis and the payment queues
+
+The API starts all four BullMQ workers. The local Compose service uses Redis 7 with append-only persistence and the `noeviction` policy. Use the same `REDIS_URL` and `QUEUE_PREFIX` (default `bull`) across instances that share jobs. Both `redis://` and `rediss://` URLs can include credentials and a database number.
+
+- Check `GET /api/v1/health` for database and Redis connectivity. With a bearer token, `GET /api/v1/queues/health` also checks worker readiness and paused queues and reports job counts.
+- If Redis is down when a failed payment arrives, the webhook returns HTTP 503. Redeliver the signed event with the same provider and event ID after recovery. A processed duplicate returns HTTP 200 without triggering another evaluation.
+- The scheduled retry worker rechecks policy. `READY_FOR_EXECUTION` means the check passed. An authorized caller must still obtain a fresh policy token and call `POST /api/v1/executor/execute` with an idempotency key. The provider is a sandbox.
+
+To run the integration test, use a disposable, migrated PostgreSQL database and Redis instance. Run this PowerShell example in the backend directory with the local Compose defaults.
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://revivepay_user:revivepay_dev_password@127.0.0.1:5432/revivepay_db?schema=public"
+$env:TEST_REDIS_URL = "redis://127.0.0.1:6379/1"
+npm run test:queues
+```
+
+The test uses a separate organization and queue prefix. It sends a signed webhook twice, promotes the long retry timers, checks a real cooldown timer, batches cases, tests an opt-out, and verifies one explicit sandbox execution and its audit record. It cleans up its own test data.
 
 ---
 
@@ -508,7 +530,8 @@ All three use the local password set before seeding. Without it, new accounts re
 | `POST` | `/api/v1/policy-guard/evaluate` | Evaluate 5 statutory RBI rules on a case | Authenticated |
 | `GET` | `/api/v1/policy-guard/rules` | Fetch active compliance policies & limits | Authenticated |
 | `POST` | `/api/v1/ai-decisions/analyze` | Request Gemini 2.0 AI recovery strategy | Authenticated |
-| `POST` | `/api/v1/executor/execute` | Dispatch idempotent recovery attempt | ADMIN |
+| `GET` | `/api/v1/queues/health` | Check worker readiness and job counts | Authenticated |
+| `POST` | `/api/v1/executor/execute` | Dispatch idempotent sandbox recovery attempt | OPERATOR / ADMIN |
 | `GET` | `/api/v1/audit-trail` | Paginated immutable audit blocks | AUDITOR / ADMIN |
 | `GET` | `/api/v1/audit-trail/verify` | Cryptographically verify SHA-256 hash chain | AUDITOR / ADMIN |
 | `GET` | `/api/v1/analytics/overview` | Real-time recovery rates & saved ARR | Authenticated |

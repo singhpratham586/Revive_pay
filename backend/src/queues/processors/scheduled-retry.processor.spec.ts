@@ -44,7 +44,7 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
                 if (where.id === 'case_rec_sched_01') return mockScheduledCase;
                 return null;
               }),
-              update: jest.fn(async ({ data }) => ({ ...mockScheduledCase, ...data })),
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
             },
           },
         },
@@ -69,7 +69,7 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
 
   it('Req 15: Revalidates Policy Guard and confirms readiness for Phase 9 Executor', async () => {
     const mockJob: any = {
-      id: 'retry:case_rec_sched_01:1',
+      id: 'retry-org_acme_01-case_rec_sched_01-1',
       data: {
         caseId: 'case_rec_sched_01',
         organizationId: mockOrgId,
@@ -84,6 +84,23 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
     expect(policyGuardService.evaluateProposal).toHaveBeenCalled();
   });
 
+  it('discards the retry if the case is resolved during policy validation', async () => {
+    (prisma.recoveryCase.findFirst as jest.Mock)
+      .mockResolvedValueOnce(mockScheduledCase).mockResolvedValueOnce(null);
+    const result = await processor.process({ data: { caseId: mockScheduledCase.id, organizationId: mockOrgId } } as any);
+    expect(result.actionTaken).toBe('DISCARDED');
+    expect(prisma.recoveryCase.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('retries a timer that fires before the scheduling update commits', async () => {
+    (prisma.recoveryCase.findFirst as jest.Mock).mockResolvedValueOnce({
+      ...mockScheduledCase, currentStage: RecoveryStage.COMPLIANCE_CHECK,
+    });
+    const job = { data: { caseId: mockScheduledCase.id, organizationId: mockOrgId } };
+    await expect(processor.process(job as any)).rejects.toThrow('Waiting for the scheduled case transition');
+    expect(policyGuardService.evaluateProposal).not.toHaveBeenCalled();
+  });
+
   it('Req 16: Escalates case if Policy Guard revalidation fails at execution time', async () => {
     jest.spyOn(policyGuardService, 'evaluateProposal').mockResolvedValueOnce({
       verdict: PolicyVerdict.BLOCKED,
@@ -92,7 +109,7 @@ describe('ScheduledRetryProcessor (Unit Tests)', () => {
     } as any);
 
     const mockJob: any = {
-      id: 'retry:case_rec_sched_01:1',
+      id: 'retry-org_acme_01-case_rec_sched_01-1',
       data: {
         caseId: 'case_rec_sched_01',
         organizationId: mockOrgId,

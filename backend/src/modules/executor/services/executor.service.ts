@@ -25,7 +25,7 @@ import {
   RecoveryAttemptStatus,
   RecoveryAttempt,
 } from '@prisma/client';
-import * as crypto from 'crypto';
+import { AuditLedgerService } from '../../audit/services/audit-ledger.service';
 
 @Injectable()
 export class ExecutorService {
@@ -36,6 +36,7 @@ export class ExecutorService {
     private readonly policyGuardService: PolicyGuardService,
     private readonly stateMachine: RecoveryStateMachine,
     private readonly idempotencyService: IdempotencyService,
+    private readonly auditLedger: AuditLedgerService,
     @Inject(PAYMENT_PROVIDER)
     private readonly paymentProvider: PaymentProvider,
   ) {}
@@ -282,28 +283,8 @@ export class ExecutorService {
     metadata: Record<string, any>,
   ) {
     try {
-      const prev = await this.prisma.auditLog.findFirst({
-        where: { organizationId },
-        orderBy: { timestamp: 'desc' },
-      });
-
-      const previousHash = prev?.signatureHash || 'GENESIS_REVIVEPAY_ROOT_HASH';
-      const signatureHash = crypto
-        .createHash('sha256')
-        .update(`${previousHash}|${organizationId}|${caseId}|${action}|SYSTEM_EXECUTOR|${JSON.stringify(metadata)}`)
-        .digest('hex');
-
-      await this.prisma.auditLog.create({
-        data: {
-          organizationId,
-          caseId,
-          actor: 'SYSTEM_EXECUTOR',
-          action,
-          rationale,
-          metadata,
-          previousHash,
-          signatureHash,
-        },
+      await this.auditLedger.appendEntry({
+        organizationId, caseId, actor: 'SYSTEM_EXECUTOR', action, rationale, metadata,
       });
     } catch (err: any) {
       this.logger.warn(`Failed to write AuditLog: ${err.message}`);

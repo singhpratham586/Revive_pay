@@ -28,12 +28,9 @@ export class QueueHealthService {
    * Retrieves queue metrics across all 4 logical queues without expensive blocking ops
    */
   async getQueuesHealth(): Promise<QueuesHealthReport> {
-    const queueReports: QueueMetrics[] = [];
-    let isAllHealthy = true;
-
-    for (const queueName of QUEUE_NAMES) {
+    const queues = await Promise.all(QUEUE_NAMES.map(async (queueName): Promise<QueueMetrics> => {
       try {
-        const queue = this.queueFactory.getOrCreateQueue(queueName);
+        const queue = await this.queueFactory.getOrCreateQueue(queueName);
         const counts = await queue.getJobCounts(
           'waiting',
           'active',
@@ -42,19 +39,19 @@ export class QueueHealthService {
           'completed',
         );
 
-        queueReports.push({
+        const isReady = this.queueFactory.isWorkerReady(queueName) && !(await queue.isPaused());
+        return {
           name: queueName,
-          isReady: true,
+          isReady,
           waiting: counts.waiting || 0,
           active: counts.active || 0,
           delayed: counts.delayed || 0,
           failed: counts.failed || 0,
           completed: counts.completed || 0,
-        });
+        };
       } catch (err: any) {
         this.logger.debug(`Queue ${queueName} health check failed: ${err.message}`);
-        isAllHealthy = false;
-        queueReports.push({
+        return {
           name: queueName,
           isReady: false,
           waiting: 0,
@@ -62,13 +59,13 @@ export class QueueHealthService {
           delayed: 0,
           failed: 0,
           completed: 0,
-        });
+        };
       }
-    }
+    }));
 
     return {
-      status: isAllHealthy ? 'healthy' : 'degraded',
-      queues: queueReports,
+      status: queues.every(q => q.isReady) ? 'healthy' : queues.some(q => q.isReady) ? 'degraded' : 'down',
+      queues,
       timestamp: new Date().toISOString(),
     };
   }

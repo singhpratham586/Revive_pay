@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditLedgerService } from '../../audit/services/audit-ledger.service';
 import { ExecutorService } from './executor.service';
 import { IdempotencyService } from './idempotency.service';
 import { PolicyGuardService } from '../../policy-guard/policy-guard.service';
@@ -59,6 +60,7 @@ describe('ExecutorService (Unit Tests)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExecutorService,
+        AuditLedgerService,
         IdempotencyService,
         RecoveryStateMachine,
         {
