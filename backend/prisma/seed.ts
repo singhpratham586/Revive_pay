@@ -4,6 +4,7 @@
 // ============================================================
 
 import {
+  Prisma,
   PrismaClient,
   UserRole,
   SubscriptionStatus,
@@ -25,6 +26,23 @@ import * as crypto from 'crypto';
 const prisma = new PrismaClient();
 
 export async function seed() {
+  return populate(prisma);
+}
+
+// Only an explicitly provisioned, empty sandbox gets an initial administrator.
+async function bootstrapSandbox() {
+  const password = process.env.SANDBOX_ADMIN_PASSWORD;
+  if (!password) return;
+  if (Buffer.byteLength(password) < 24 || Buffer.byteLength(password) > 72) {
+    throw new Error('SANDBOX_ADMIN_PASSWORD must contain 24 to 72 bytes.');
+  }
+  return prisma.$transaction(async (tx) => {
+    if (await tx.organization.count()) return;
+    return populate(tx, password);
+  }, { isolationLevel: 'Serializable', timeout: 30000 });
+}
+
+async function populate(prisma: Prisma.TransactionClient, adminPassword?: string) {
   console.log('🌱 Starting RevivePay Phase 2 Database Seeding...');
 
   // 1. Organization
@@ -37,7 +55,7 @@ export async function seed() {
 
   // 2. Users (3 RBAC profiles)
   // A local-only opt-in lets developers sign in without publishing a shared password.
-  const passwordHash = process.env.SEED_DEMO_PASSWORD
+  const passwordHash = !adminPassword && process.env.SEED_DEMO_PASSWORD
     ? await bcrypt.hash(process.env.SEED_DEMO_PASSWORD, 10)
     : await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
   const users = [
@@ -46,7 +64,7 @@ export async function seed() {
       organizationId: org.id,
       email: 'admin@acmesaas.in',
       fullName: 'Pratham Singh Bisht',
-      passwordHash,
+      passwordHash: adminPassword ? await bcrypt.hash(adminPassword, 12) : passwordHash,
       role: UserRole.ADMIN,
     },
     {
@@ -572,7 +590,7 @@ export async function seed() {
   for (const u of users) {
     await prisma.user.upsert({
       where: { id: u.id },
-      update: { ...u, passwordHash: process.env.SEED_DEMO_PASSWORD ? u.passwordHash : undefined },
+      update: { ...u, passwordHash: !adminPassword && process.env.SEED_DEMO_PASSWORD ? u.passwordHash : undefined },
       create: u,
     });
   }
@@ -737,10 +755,11 @@ export async function seed() {
 }
 
 if (require.main === module) {
-  seed()
+  const run = process.argv.includes('--if-empty') ? bootstrapSandbox : seed;
+  run()
     .then(async () => {
       await prisma.$disconnect();
-      console.log('🎉 Database seeding completed successfully.');
+      console.log('Database initialization complete.');
       process.exit(0);
     })
     .catch(async (e) => {

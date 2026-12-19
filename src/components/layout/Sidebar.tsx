@@ -3,6 +3,7 @@ import {
   LayoutGrid, Files, Repeat2, FileCheck2, BrainCircuit, ShieldCheck,
   ScrollText, ChartNoAxesColumn, CirclePlay, Settings2, ChevronsUpDown, Database, Layers,
 } from 'lucide-react';
+import { demoOnly } from '@/services/api/config';
 import { useDataSource } from '@/hooks/useDataSource';
 
 export const groups = [
@@ -41,7 +42,7 @@ export function Sidebar({ onSource, onClose }: { onSource: () => void; onClose?:
           </div>
         ))}
       </nav>
-      <button className="source" onClick={onSource} aria-label="Change data source">
+      <button className="source" onClick={onSource} aria-label={demoOnly ? 'About the demo' : 'Change data source'}>
         <span className="source-icon">{isLive ? <Database size={19} /> : <Layers size={20} />}</span>
         <span>{isLive ? 'Live backend' : 'Simulator'}<small>{isLive ? (error ? 'Check sign-in' : connectionStatus) : 'Demo data'}</small></span>
         <ChevronsUpDown size={16} />

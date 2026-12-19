@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!tsconfig*.json
+!nest-cli.json
+!prisma
+!prisma/**
+!src
+!src/**
