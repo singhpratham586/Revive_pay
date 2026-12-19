@@ -19,6 +19,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/jest/bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "prisma:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy && node -r ts-node/register/transpile-only prisma/seed.ts --if-empty",
     "prisma:migrate": "prisma migrate dev"
   },
   "dependencies": {

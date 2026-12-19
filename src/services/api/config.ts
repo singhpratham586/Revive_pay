@@ -6,10 +6,11 @@ import { DataSourceMode } from './types';
 import { tokenStorage } from './token';
 
 // Default configuration from Vite environment or fallbacks
-const DEFAULT_API_URL =
+export const demoOnly = import.meta.env.VITE_DEMO_ONLY === 'true';
+const DEFAULT_API_URL = demoOnly ? '' :
   import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1';
 
-const INITIAL_MODE: DataSourceMode =
+const INITIAL_MODE: DataSourceMode = demoOnly ? 'SIMULATOR' :
   tokenStorage.getAccessToken() || import.meta.env.VITE_DATA_SOURCE_MODE === 'LIVE_BACKEND'
     ? 'LIVE_BACKEND' : 'SIMULATOR';
 

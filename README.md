@@ -3,7 +3,8 @@
 </h1>
 
 <p align="center">
-  <a href="#quick-start"><strong>Quick start</strong></a> &nbsp; · &nbsp;
+  <a href="https://revive-pay-beta.vercel.app/"><strong>Live demo</strong></a> &nbsp; · &nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="#recovery-pipeline">Recovery pipeline</a> &nbsp; · &nbsp;
   <a href="#dashboard">Dashboard</a> &nbsp; · &nbsp;
   <a href="#local-api">Local API</a> &nbsp; · &nbsp;
@@ -63,7 +64,14 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173) and select **Run simulation**. The browser simulator works without a database or API key. To exercise the Redis workers, continue with the local API.
+Open [localhost:5173](http://localhost:5173) and select **Run simulation**. The [public demo](https://revive-pay-beta.vercel.app/) opens with sample data. Authorized users can switch to the hosted sandbox from the sidebar. Set `VITE_DEMO_ONLY=true` to build a demo without sign-in. The browser simulator works without a database or API key. To exercise the Redis workers, continue with the local API.
+
+## Hosting the sandbox
+
+- Build the frontend at the repository root with `npm run build` and publish `dist/`. Point `VITE_API_URL` at the API including `/api/v1`. Set `VITE_DEMO_ONLY=false` to enable sign-in.
+- Deploy `backend/` as an always-on service. The API and the four BullMQ workers share one process. Set `DATABASE_URL`, `REDIS_URL`, and `FRONTEND_URL` (the exact dashboard origin). Generate independent secrets for `JWT_SECRET`, `PAYMENT_WEBHOOK_SECRET` and `POLICY_GUARD_HMAC_SECRET`.
+- Run `npm run db:deploy` before starting the service. This applies migrations. To initialize an empty sandbox once, supply a private, randomly generated `SANDBOX_ADMIN_PASSWORD` (24–72 bytes) on the first deploy. Remove it after signing in as `admin@acmesaas.in`. Existing organizations are skipped.
+- Check `GET /api/v1/health` for both connections and `GET /api/v1/queues/health` with an admin token for the queues.
 
 ## Local API
 

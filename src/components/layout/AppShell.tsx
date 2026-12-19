@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { DataSourceContext, useDataSource, useWorkspace } from '@/hooks/useDataSource';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { login, logout } from '@/services/api/auth.api';
-import { apiConfig } from '@/services/api/config';
+import { apiConfig, demoOnly } from '@/services/api/config';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 
@@ -11,6 +11,21 @@ function SourceDialog({ close }: { close: () => void }) {
   const { isLive, setMode, error, refresh } = useDataSource();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  if (demoOnly) {
+    return (
+      <Dialog open onOpenChange={open => { if (!open) close(); }}>
+        <DialogContent className="modal">
+          <DialogTitle>RevivePay demo</DialogTitle>
+          <DialogDescription>
+            Explore 500 sample recovery cases or run a simulation. Payments and customer details are simulated.
+          </DialogDescription>
+          <Link className="pill-action" to="/simulator" onClick={close}>Open simulator</Link>
+          <button className="py-2" onClick={close}>Continue exploring</button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   async function signIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
